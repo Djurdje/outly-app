@@ -1,36 +1,36 @@
 import SwiftUI
 
-/// Znacka »Coming soon« (Martin, 9. 11. 2026, seja: dizajn 2 obvestilo + preliv, barva 2 pol-pol G/E, velikost S6):
-/// zaobljen pravokotnik (radij 9, NE kapsula), ozadje #171717, rob 1 pt s prelivom od leve #ECD67F (polno) do desne
-/// (alfa 0,06), ravna 3 pt leva crta #ECD67F znotraj oblike (kot CSS inset box-shadow), besedilo #F4E8AE
-/// (kontrast na #171717 ~14,5 : 1). NE modra (modra je samo za glavni gumb). Kljuc je loc (en vrednost je izrecna),
-/// ker naslov razdelka z istim angleskim besedilom v sl pomeni drugo.
+/// Znacka »Coming soon« (Martin, izbira 28. 11. 2026, varianta D »temno steklo«; prej 9. 11.: zaobljen pravokotnik s prelivom): kapsula,
+/// ozadje `.ultraThinMaterial` (temna shema) + temna plast #0A0C14 (42 %), rob 1 pt bela (14 %), besedilo 13 pt semibold belo,
+/// levo okrasna zlata pika 6 pt #ECD67F s sijem (skrita za VoiceOver). Zlata je samo v piki, NE modra (modra je samo za glavni gumb).
+/// Kljuc je loc (en vrednost je izrecna), ker naslov razdelka z istim angleskim besedilom v sl pomeni drugo.
 struct ComingSoonZnacka: View {
-    private static let ozadje = Color(red: 23/255, green: 23/255, blue: 23/255)
     private static let zlata = Color(red: 236/255, green: 214/255, blue: 127/255)
-    private static let besedilo = Color(red: 244/255, green: 232/255, blue: 174/255)
-    private static let oblika = RoundedRectangle(cornerRadius: 9, style: .continuous)
+    private static let plast = Color(red: 10/255, green: 12/255, blue: 20/255).opacity(0.42)
 
     var body: some View {
-        Text("Coming soon (badge)")
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundColor(Self.besedilo)
-            .padding(.top, 7)
-            .padding(.bottom, 7)
-            .padding(.leading, 16)
-            .padding(.trailing, 14)
-            .background(Self.ozadje)
-            // Leva crta 3 pt po vsej visini, porezana z isto obliko (sledi zaobljenima levima kotoma).
-            .overlay(alignment: .leading) {
-                Self.zlata.frame(width: 3)
+        HStack(spacing: 7) {
+            Circle()
+                .fill(Self.zlata)
+                .frame(width: 6, height: 6)
+                .shadow(color: Self.zlata.opacity(0.8), radius: 3)
+                .accessibilityHidden(true)
+            Text("Coming soon (badge)")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.white)
+        }
+        .padding(.top, 7)
+        .padding(.bottom, 7)
+        .padding(.leading, 10)
+        .padding(.trailing, 12)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+                Self.plast
             }
-            .clipShape(Self.oblika)
-            .overlay(
-                Self.oblika.strokeBorder(
-                    LinearGradient(colors: [Self.zlata, Self.zlata.opacity(0.06)],
-                                   startPoint: .leading, endPoint: .trailing),
-                    lineWidth: 1)
-            )
+            .clipShape(Capsule())
+        }
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
     }
 }
 
