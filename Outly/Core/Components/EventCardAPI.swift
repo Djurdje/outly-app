@@ -168,10 +168,10 @@ struct EventCardAPI: View {
             VStack {
                 Text(event.displayPrice ?? String(localized: "BUY"))
                     .font(.subheadline.bold())
-                    .foregroundStyle(event.isPast ? Color.white.opacity(0.7) : .black)
+                    .foregroundStyle(event.hasEnded ? Color.white.opacity(0.7) : .black)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(event.isPast ? Color.blackColor.opacity(0.35) : Color.white)
+                    .background(event.hasEnded ? Color.blackColor.opacity(0.35) : Color.white)
                     .clipShape(Capsule())
 
             }

@@ -388,8 +388,9 @@ struct EventDetailView: View {
     private var relativeBadge: RelativeBadge? {
         guard let d = event.startDate else { return nil }
         let cal = Calendar.current
-        if event.isPast { return .ended }
-        if cal.isDateInToday(d) { return .tonight }
+        if event.hasEnded { return .ended }
+        // dogodek, ki ze tece (zacet, a ne konec), je se vedno "Tonight" (nakup je odprt do konca)
+        if d <= Date() || cal.isDateInToday(d) { return .tonight }
         if cal.isDateInTomorrow(d) { return .tomorrow }
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: d)).day ?? 0
         if days > 0 && days <= 14 { return .inDays(days) }
@@ -416,7 +417,7 @@ struct EventDetailView: View {
     private var prikazanaCena: String? { event.napisCene(cenaCents: cenaPo409) }
 
     private var ticketState: TicketState {
-        if event.isPast { return .ended }
+        if event.hasEnded { return .ended }
         if event.isSoldOut { return .soldOut }
         if let cents = veljavnaCenaCents {
             // Pavza ali okno prodaje (backend 055 / #327): namesto nakupa razlog; star backend (`on_sale` manjka) -> kot doslej.

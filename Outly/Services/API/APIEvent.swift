@@ -394,7 +394,7 @@ extension APIEvent {
 
     /// Kratka oznaka za kartico ali nil, ce ni nic posebnega.
     var badgeText: String? {
-        if isPast { return nil }
+        if hasEnded { return nil }
         if isSoldOut { return String(localized: "SOLD OUT") }
         if isFewLeft, let n = ticketsLeft { return n == 1 ? String(localized: "LAST ONE") : String(localized: "\(n) LEFT") }
         if ticketPriceCents == nil, let u = ticketUrl, !u.isEmpty { return nil }
