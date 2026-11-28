@@ -404,6 +404,7 @@ extension APIEvent {
 
     var isToday: Bool {
         guard let d = startDate else { return false }
+        if d <= Date() { return !hasEnded }   // dogodek, ki tece, je se "Tonight"
         return Calendar.current.isDateInToday(d) || (d > Date() && d.timeIntervalSinceNow < 6 * 3600)
     }
 
