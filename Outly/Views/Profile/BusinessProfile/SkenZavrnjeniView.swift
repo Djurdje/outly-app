@@ -52,6 +52,14 @@ struct SkenZavrnjeniView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
+    private func podvrstica(_ z: SkenZavrnjen) -> String {
+        var deli = [SkenPrikaz.cas(z.ob)]
+        if let t = z.kdaj { deli.append(String(localized: "First scanned at \(SkenPrikaz.cas(t))")) }
+        if let koda = z.kratkaKoda { deli.append(koda) }
+        if let ime = z.imetnik { deli.append(ime) }
+        return deli.joined(separator: " · ")
+    }
+
     private func vrstica(_ z: SkenZavrnjen, naslovDogodka: String?) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "xmark.octagon.fill")
@@ -61,24 +69,10 @@ struct SkenZavrnjeniView: View {
                 Text(verbatim: SkenRazlogZavrnitve.naslov(z.razlog))
                     .font(.headline)
                     .foregroundColor(.white)
-                if let t = z.kdaj {
-                    Text("First scanned at \(SkenPrikaz.cas(t))")
-                        .font(.footnote)
-                        .foregroundColor(.white.opacity(0.65))
-                }
-                if z.kratkaKoda != nil || z.imetnik != nil {
-                    HStack(spacing: 8) {
-                        if let koda = z.kratkaKoda {
-                            Text(verbatim: koda)
-                                .font(.footnote.monospaced())
-                        }
-                        if let ime = z.imetnik {
-                            Text(verbatim: ime)
-                                .font(.footnote)
-                        }
-                    }
-                    .foregroundColor(.white.opacity(0.8))
-                }
+                // »ura · First scanned at … · koda · ime« (isto kot splet); stavka se ne sestavlja iz delov, deli so samostojni nizi.
+                Text(verbatim: podvrstica(z))
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.65))
                 if let naslovDogodka {
                     Text(verbatim: naslovDogodka)
                         .font(.footnote)
@@ -86,10 +80,7 @@ struct SkenZavrnjeniView: View {
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 8)
-            Text(verbatim: SkenPrikaz.cas(z.ob))
-                .font(.footnote)
-                .foregroundColor(.white.opacity(0.65))
+            Spacer(minLength: 0)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

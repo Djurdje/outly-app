@@ -3591,6 +3591,21 @@ final class SkenStevciTests: XCTestCase {
         XCTAssertEqual(sh.zapisi.first?.razlog, "void")
     }
 
+    /// Ime imetnika je podatek kluba: ob odjavi (in odvzemu dostopa) zapis zavrnjenih izgine skupaj z ostalo shrambo skenerja.
+    func testZavrnjeniGredoStranObOdjavi() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let qr = Pomoc.koda(kljuc, serial: s1, event: 42)
+        _ = await seja.skeniraj(qr)
+        _ = await seja.skeniraj(qr)
+        XCTAssertEqual(zavrnjeniNaDisku().first?.imetnik, "ana")
+        SkenDisk(mapa: mapa).pocistiVsePoOdjavi()
+        XCTAssertNil(SkenDisk(mapa: mapa).surovo(SkenDisk.imeZavrnjenih(klub: 1)))
+        XCTAssertTrue(zavrnjeniNaDisku().isEmpty)
+    }
+
     func testNaslovi() {
         XCTAssertEqual(SkenRazlogZavrnitve.iz(.zeUporabljena), "already_used")
         XCTAssertEqual(SkenRazlogZavrnitve.iz(.neveljavna), "invalid")

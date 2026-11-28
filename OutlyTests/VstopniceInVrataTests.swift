@@ -166,6 +166,21 @@ final class SkenZadrzekTests: XCTestCase {
         XCTAssertTrue(z.ignoriraj("k10", zdaj: t0.addingTimeInterval(1.2)))
     }
 
+    /// Rumena brez odlocitve vratarja: fiksen zadrzek 2 s, pojavi ga ne podaljsajo (vratar kmalu poskusi znova; enako kot splet).
+    func testRumenaImaFiksen2sZadrzek() {
+        var z = SkenZadrzek()
+        z.zabelezi("rumena", zdaj: t0)
+        z.zabeleziFiksno("rumena", zdaj: t0.addingTimeInterval(0.5))
+        XCTAssertTrue(z.ignoriraj("rumena", zdaj: t0.addingTimeInterval(1.0)))
+        XCTAssertTrue(z.ignoriraj("rumena", zdaj: t0.addingTimeInterval(2.4)))     // pojav ne podaljsa
+        XCTAssertFalse(z.ignoriraj("rumena", zdaj: t0.addingTimeInterval(2.5)))    // 0,5 + 2 s
+        XCTAssertFalse(z.ignoriraj("rumena", zdaj: t0.addingTimeInterval(2.6)))
+        // Nova odlocitev za isto kodo spet vklopi drsecega.
+        z.zabeleziFiksno("k", zdaj: t0)
+        z.zabelezi("k", zdaj: t0.addingTimeInterval(1))
+        XCTAssertTrue(z.ignoriraj("k", zdaj: t0.addingTimeInterval(3.5)))
+    }
+
     func testPocistiInPraznaKoda() {
         var z = SkenZadrzek()
         z.zabelezi("koda", zdaj: t0)

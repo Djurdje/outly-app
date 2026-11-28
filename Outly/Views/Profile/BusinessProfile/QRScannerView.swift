@@ -410,6 +410,17 @@ struct QRScannerView: View {
                     }
                 }
                 Spacer(minLength: 0)
+                // Gumb za zapiranje (dostopnost; dotik kartice jo zapre tudi sam). Kartica z odlocitvijo (»Let in« / »Skip«) ga nima.
+                if p.trajanjeKartice != nil {
+                    Button { zapriKartico() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.7))
+                            .contentShape(Rectangle().inset(by: -14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Close"))
+                }
             }
 
             if let o = p.opomba {
@@ -522,6 +533,8 @@ struct QRScannerView: View {
         Task {
             defer { obdelava = false }
             let p = await seja.skeniraj(koda)
+            // Rumena brez odlocitve vratarja: telefon kode ni mogel preveriti, zato fiksen zadrzek 2 s (vratar kmalu poskusi znova).
+            if p.barva == .rumeno && !p.ponudiVstop { zadrzek.zabeleziFiksno(koda) }
             pokazi(p)
             let g = UINotificationFeedbackGenerator()
             switch p.barva {
