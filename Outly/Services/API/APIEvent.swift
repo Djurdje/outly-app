@@ -324,7 +324,8 @@ enum DateParsing {
 
 extension APIEvent {
     /// Dogodek je KONCAN (backend 019). Backend odloci po `COALESCE(end_at, start_at + 8 h)`;
-    /// ce polja ni (star backend), isto izracunamo tu, da se meja ne razide.
+    /// ce polja ni (star backend), isto izracunamo tu, da se meja ne razide. Rezerva po datumu velja le, ce `lifecycle`
+    /// NI "ended"/"live"/"upcoming" (privzetek ob manjkajocem polju je "upcoming", zato jo dosezejo samo neznane vrednosti).
     var hasEnded: Bool {
         if lifecycle == "ended" { return true }
         if lifecycle == "live" || lifecycle == "upcoming" { return false }
