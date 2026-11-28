@@ -5,6 +5,7 @@ import Foundation
 // Analiza dogodka (backend issue #444 D2/D3): model mora prebrati odgovor iz pogodbe, prenesti manjkajoca polja (backend jih sme
 // izpustiti, star backend poti sploh nima) in nikoli vreci zaradi enega pokvarjenega dela.
 
+@MainActor
 final class EventAnalizaTests: XCTestCase {
     private func dekodiraj(_ json: String) throws -> EventAnalytics {
         try JSONDecoder().decode(EventAnalytics.self, from: Data(json.utf8))
@@ -39,8 +40,9 @@ final class EventAnalizaTests: XCTestCase {
         XCTAssertEqual(a.orders?.avgTicketsPerOrder, 1.5)
         XCTAssertEqual(a.orders?.guestCheckoutOrders, 20)
         XCTAssertEqual(a.salesByDay.count, 2)
-        XCTAssertEqual(a.salesByDay[0].grossCents, 10000)
-        XCTAssertNotNil(a.salesByDay[0].datum)
+        let dan = try XCTUnwrap(a.salesByDay.first)
+        XCTAssertEqual(dan.grossCents, 10000)
+        XCTAssertNotNil(dan.datum)
         XCTAssertEqual(a.entriesBySlot?.slotMinutes, 15)
         XCTAssertEqual(a.entriesBySlot?.slots.first?.count, 12)
         XCTAssertEqual(a.entriesBySlot?.slots.first?.cas, SkenCas.razcleni("2026-11-27T22:00:00Z"))

@@ -17,6 +17,10 @@ struct SkenPrikaz: Equatable {
     var ponudiVstop: Bool = false
     /// Surova koda, za gumb »Let in«.
     var qr: String? = nil
+    /// Za pravila ponovnega pojava (SkenPrisotnost, backend issue #444 A v2): serial vstopnice, dogodek in ime imetnika, ce so znani.
+    var serial: String? = nil
+    var dogodekId: Int? = nil
+    var imetnik: String? = nil
 
     /// »Guest list · @host« (brez gostitelja samo »Guest list«); nil, ce vstopnica ni z guest liste.
     static func guestListOznaka(isGuestList: Bool, host: String?) -> String? {
@@ -25,12 +29,56 @@ struct SkenPrikaz: Equatable {
         return String(localized: "Guest list")
     }
 
+    /// »N s ago« / »N min ago« (brez ure), ce je dogodek mlajsi od 10 min; sicer nil.
+    static func staroPred(_ d: Date, zdaj: Date) -> String? {
+        let s = Int(zdaj.timeIntervalSince(d).rounded(.down))
+        guard s >= 0, s < 600 else { return nil }
+        return s < 60 ? String(localized: "\(s) s ago") : String(localized: "\(s / 60) min ago")
+    }
+
+    private static func spojiStaro(_ osnova: String, _ kdaj: Date?, zdaj: Date) -> String {
+        guard let kdaj, let staro = staroPred(kdaj, zdaj: zdaj) else { return osnova }
+        return osnova + " · " + staro
+    }
+
+    /// »HH:MM:SS« (ura s sekundami na karticah in v »Previous«; vratar opazi zamenjavo zelena -> zelena).
+    static func casSekunde(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "HH:mm:ss"
+        return f.string(from: d)
+    }
+
+    /// Rdeca kartica: ista vstopnica se je vrnila v kader, potem ko je bila spuscena (zelena ali rocni »Let in«): lahko je posnetek zaslona.
+    /// »Let in N s ago · HH:MM:SS · imetnik«.
+    static func istaVstopnicaZnova(spusceno: Date, imetnik: String?, zdaj: Date) -> SkenPrikaz {
+        let s = max(0, Int(zdaj.timeIntervalSince(spusceno).rounded(.down)))
+        let pred = s < 60 ? String(localized: "Let in \(s) s ago") : String(localized: "Let in \(s / 60) min ago")
+        var deli = [pred, casSekunde(spusceno)]
+        if let imetnik, !imetnik.isEmpty { deli.append(imetnik) }
+        return SkenPrikaz(barva: .rdece, naslov: String(localized: "SAME TICKET AGAIN"), podnaslov: deli.joined(separator: " · "))
+    }
+
+    /// Rdeca kartica: ista koda dvakrat v istem okvirju (zaslon na zaslonu).
+    static func istaVstopnicaDvakrat() -> SkenPrikaz {
+        SkenPrikaz(barva: .rdece, naslov: String(localized: "SAME TICKET TWICE"),
+                   podnaslov: String(localized: "The same ticket is shown twice."))
+    }
+
+    /// Ista rdeca kartica ob vrnitvi kode (ne steje znova): podnaslovu se doda »Shown again«.
+    func pokazanoZnova() -> SkenPrikaz {
+        var p = self
+        let dodatek = String(localized: "Shown again")
+        p.podnaslov = podnaslov.isEmpty ? dodatek : podnaslov + " · " + dodatek
+        return p
+    }
+
     /// Za zvok/haptiko.
     var uspesen: Bool { barva == .zeleno }
 
-    /// Kako dolgo kartica ostane na zaslonu, ce je vratar ne zapre sam (gumba »Next« ni vec, backend issue #444 A3).
-    /// nil = ostane, dokler vratar ne odloci: rumeno z »Let in« je njegova odlocitev (A4: »Let in« ali »Skip«).
-    /// Zeleno 4 s (z VIP ali guest list oznako 6 s, da jo vratar prebere), rdece in rumeno brez odlocitve 6 s.
+    /// Casi kartice (gumba »Next« ni vec, backend issue #444 A3v2). nil = ostane, dokler vratar ne odloci: rumeno z »Let in« je njegova
+    /// odlocitev (A4: »Let in« ali »Skip«). Zeleno: NAJPOZNEJE 4 s (z VIP ali guest list oznako 6 s) po odlocitvi; prej se skrije, ko je
+    /// koda odsotna (SkenPrisotnost.karticaPotekla). Rdece in rumeno: NAJMANJ 6 s in dokler je koda prisotna.
     static let trajanjeZeleno: TimeInterval = 4
     static let trajanjeZelenoZOznako: TimeInterval = 6
     static let trajanjeRdeceInRumeno: TimeInterval = 6
@@ -52,13 +100,21 @@ struct SkenPrikaz: Equatable {
     }
 
     /// Iz lokalne odlocitve.
-    static func iz(_ s: SkenSodba, qr: String) -> SkenPrikaz {
+    static func iz(_ s: SkenSodba, qr: String, zdaj: Date = Date()) -> SkenPrikaz {
         let ime = s.vstopnica?.holderUsername ?? ""
         var vip: String? = nil
         if let v = s.vstopnica, v.isVip {
             vip = VipOznaka.vrstica(tableLabel: v.tableLabel, packageName: v.packageName)
         }
         let gl = s.vstopnica.flatMap { guestListOznaka(isGuestList: $0.isGuestList, host: $0.guestListHostUsername) }
+        var p = brezOznak(s, qr: qr, ime: ime, vip: vip, gl: gl, zdaj: zdaj)
+        p.serial = s.serial
+        p.dogodekId = s.dogodekId
+        p.imetnik = ime.isEmpty ? nil : ime
+        return p
+    }
+
+    private static func brezOznak(_ s: SkenSodba, qr: String, ime: String, vip: String?, gl: String?, zdaj: Date) -> SkenPrikaz {
         switch s.razlog {
         case .veljavna:
             return SkenPrikaz(barva: .zeleno, naslov: String(localized: "WELCOME IN"), podnaslov: ime, vip: vip, guestList: gl)
@@ -67,14 +123,14 @@ struct SkenPrikaz: Equatable {
                               opomba: String(localized: "Not on the list: bought after the last download. The server checks it when you are back online."))
         case .zeUporabljenaLokalno:
             let t = s.kdaj.map { cas($0) } ?? ""
+            let osnova = t.isEmpty ? String(localized: "Scanned on this phone.") : String(localized: "Scanned on this phone at \(t).")
             return SkenPrikaz(barva: .rdece, naslov: String(localized: "ALREADY SCANNED"),
-                              podnaslov: t.isEmpty ? String(localized: "Scanned on this phone.") : String(localized: "Scanned on this phone at \(t)."),
-                              vip: vip, guestList: gl)
+                              podnaslov: spojiStaro(osnova, s.kdaj, zdaj: zdaj), vip: vip, guestList: gl)
         case .zeUporabljena:
             let t = s.kdaj.map { cas($0) } ?? ""
+            let osnova = t.isEmpty ? String(localized: "This ticket was already used.") : String(localized: "Already used at \(t).")
             return SkenPrikaz(barva: .rdece, naslov: String(localized: "ALREADY SCANNED"),
-                              podnaslov: t.isEmpty ? String(localized: "This ticket was already used.") : String(localized: "Already used at \(t)."),
-                              vip: vip, guestList: gl)
+                              podnaslov: spojiStaro(osnova, s.kdaj, zdaj: zdaj), vip: vip, guestList: gl)
         case .prenesena:
             return SkenPrikaz(barva: .rdece, naslov: String(localized: "TICKET TRANSFERRED"),
                               podnaslov: String(localized: "This code is no longer valid: the ticket was sent to someone else."))

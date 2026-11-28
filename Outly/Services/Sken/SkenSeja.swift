@@ -286,7 +286,7 @@ final class SkenSeja: ObservableObject {
         self.rokStreznika = rokStreznika
         self.rokSpletni = rokSpletni
         self.kljucOdmik = kljucOdmik
-        self.zavrnjeniShramba = zavrnjeni ?? SkenZavrnjeniShramba(disk: disk, klub: klubId)
+        self.zavrnjeniShramba = zavrnjeni ?? SkenZavrnjeniShramba.deljena(disk: disk, klub: klubId)
         osveziStevce()
     }
 
@@ -757,7 +757,7 @@ final class SkenSeja: ObservableObject {
                 osveziStevce()
                 if r.result == "ok" {
                     // Streznik je potrdil: opomba »ni na seznamu, streznik preveri pozneje« ne velja vec.
-                    return SkenPrikaz.iz(SkenSodba(razlog: .veljavna, serial: sodba.serial, vstopnica: sodba.vstopnica), qr: qr)
+                    return SkenPrikaz.iz(SkenSodba(razlog: .veljavna, serial: sodba.serial, vstopnica: sodba.vstopnica, dogodekId: sodba.dogodekId), qr: qr)
                 }
                 // Streznik gosta ni spustil: ni vstopa, ni konflikta; naslednji sken iste kode naj spet vpraša streznik.
                 spremeniLokalne(d.id) { $0.removeValue(forKey: kljucLokalnih) }
@@ -769,7 +769,7 @@ final class SkenSeja: ObservableObject {
                 // Gost ni bil spuscen: vnosa ne obdrzimo kot »sprejetega«; brezDostopa pove vratarju, zakaj je rdece.
                 vrsta.odstrani(vnos.clientScanId)
                 osveziStevce()
-                zabeleziZavrnitev("no_access", sodba: sodba)
+                zabeleziZavrnitev("no_access")   // brez serial-a in imena: dostop je odvzet, podatkov kluba ne hranimo vec
                 return SkenPrikaz.brezDostopa()
             }
             zabeleziNapako(napaka)
@@ -800,12 +800,12 @@ final class SkenSeja: ObservableObject {
                 let ob = ura()
                 spremeniLokalne(d.id) { $0[kljucLokalnih] = ob }   // brez povezave ista koda ne sme spet na rumeno -> rdece "ze skenirano"
             } else {
-                zabeleziZavrnitev(SkenRazlogZavrnitve.izStreznika(r.result, privzeto: "refused"), sodba: sodba, kdaj: SkenCas.razcleni(r.usedAt))
+                zabeleziZavrnitev(SkenRazlogZavrnitve.izSpletnega(r.result), sodba: sodba, kdaj: SkenCas.razcleni(r.usedAt))
             }
             return SkenPrikaz.iz(r)
         case .failure(let napaka)?:
             if await jeOdvzemDostopa(napaka, poskusiPoslati: false) {
-                zabeleziZavrnitev("no_access", sodba: sodba)
+                zabeleziZavrnitev("no_access")   // brez serial-a in imena (glej zgoraj)
                 return SkenPrikaz.brezDostopa()
             }
             zabeleziNapako(napaka)
@@ -842,7 +842,10 @@ final class SkenSeja: ObservableObject {
         spremeniLokalne(telo.eventId) { $0[telo.serial] = vnos.scannedAt }
         osveziStevce()
         if zaporedneNapake == 0 { Task { await poslji() } }
-        return SkenPrikaz.spusceniRocno()
+        var p = SkenPrikaz.spusceniRocno()
+        p.serial = telo.serial
+        p.dogodekId = telo.eventId
+        return p
     }
 
     private func opisImetnika(_ v: ScanListTicket?) -> String? {
@@ -1015,7 +1018,7 @@ final class SkenSeja: ObservableObject {
         vrsta.ponoviNeuspele()   // neuspel zapis na disk se poskusi znova ob vsakem skenu, dokler ni potrjen
         cakajoce = vrsta.stevilo(klub: klubId, uporabnik: uporabnikId)
         konflikti = vrsta.nepotrjeniKonflikti(klub: klubId, uporabnik: uporabnikId)
-        zapisOK = vrsta.zapisUspel && zavrnjeniShramba.zapisUspel
+        zapisOK = vrsta.zapisUspel
     }
 
     // MARK: - Stevca »in« in »refused« (#444 B)
@@ -1059,11 +1062,25 @@ final class SkenSeja: ObservableObject {
         // Ime imetnika: iz sodbe, sicer iz seznama dogodka (lokalna sodba »ze skenirano« vstopnice ne nosi s sabo).
         let ime = sodba?.vstopnica?.holderUsername
             ?? sodba.flatMap { s in s.serial.flatMap { serial in dogodek.flatMap { stanja[$0]?.indeks?.vstopnice[serial]?.holderUsername } } }
-        zavrnjeniShramba.dodaj(SkenZavrnjen(ob: ura(), razlog: razlog, dogodekId: dogodek, serial: sodba?.serial,
-                                            imetnik: (ime?.isEmpty ?? true) ? nil : ime, kdaj: kdaj ?? sodba?.kdaj))
-        zapisOK = vrsta.zapisUspel && zavrnjeniShramba.zapisUspel
+        vpisiZavrnitev(razlog, dogodekId: dogodek, serial: sodba?.serial, imetnik: ime, kdaj: kdaj ?? sodba?.kdaj)
+    }
+
+    private func vpisiZavrnitev(_ razlog: String, dogodekId: Int?, serial: String?, imetnik: String?, kdaj: Date?) {
+        // Napaka zapisa zavrnjenih NE sproži napisa »Scans could not be saved« (ta velja za vrsto skenov).
+        zavrnjeniShramba.dodaj(SkenZavrnjen(ob: ura(), razlog: razlog, dogodekId: dogodekId, serial: serial,
+                                            imetnik: (imetnik?.isEmpty ?? true) ? nil : imetnik, kdaj: kdaj))
         osveziZavrnjene()
     }
+
+    /// Zavrnitev brez motorja (backend issue #444 A v2): »SAME TICKET AGAIN« (vrnitev zelene kode), »SAME TICKET TWICE«. Steje kot refused,
+    /// NE poveca »in« (vstopnice ne dodamo med lokalne skene). Dogodek se shrani samo, ce je se aktiven.
+    func zabeleziPonovitev(razlog: String, serial: String?, dogodekId: Int?, imetnik: String?, kdaj: Date?) {
+        let dogodek = dogodekId.flatMap { id in aktivni.contains(where: { $0.id == id }) ? id : nil }
+        vpisiZavrnitev(razlog, dogodekId: dogodek, serial: serial, imetnik: imetnik, kdaj: kdaj)
+    }
+
+    /// Za teste: pocaka, da so zavrnjeni skeni na disku (zapis tece locenega opravila).
+    func pocakajZapisZavrnjenih() async { await zavrnjeniShramba.pocakajZapis() }
 
     /// Za list »Refused scans«: najnovejsi zgoraj, najvec 200.
     func zavrnjeniZaPrikaz() -> [SkenZavrnjen] {

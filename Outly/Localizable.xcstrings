@@ -6296,17 +6296,6 @@
         }
       }
     },
-    "Next": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Naprej"
-          }
-        }
-      }
-    },
     "Nightclubs": {
       "extractionState": "manual",
       "localizations": {
@@ -7194,17 +7183,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lastniki, upravitelji in natakarji odprejo Profil > Moji klubi > tvoj klub > Strežba miz (lastniki se najprej preklopijo na osebni profil). Ko vratar skenira VIP vstopnico, se miza pojavi na seznamu s paketom in časom skena. Seznam se osvežuje sam; povleci navzdol, če ga želiš osvežiti sam. Zgoraj izberi dogodek, če jih je več.\n\nKo je miza postrežena, tapni Dostavljeno. Po pomoti? Tapni Razveljavi. Osebje dobi tudi obvestilo, ko je miza pripravljena za strežbo."
-          }
-        }
-      }
-    },
-    "Owners, managers and door staff scan with the camera: open Profile > My Clubs, tap your club, then Scan ticket (owners first switch to their personal profile: Settings > Switch to personal account). The scanner opens straight away — you don't pick an event. It covers the club's events from 12 hours before the start until 6 hours after the end. Point the camera at the guest's QR code.\n\nGreen WELCOME IN lets the guest in. Red means no (for example ALREADY SCANNED, REFUNDED, CANCELLED, NOT PAID or INVALID CODE). A gold bar marks a VIP table, a white bar a guest list guest. Tap Next for the following guest.\n\nYellow means the phone can't check the ticket by itself. If you decide to let the guest in, tap Let in; the server checks later and anything wrong appears under Conflicts (triangle, top right). Use the flashlight button in dark rooms.\n\nThe scanner also works without signal: it downloads the ticket list and sends scans when you are back online. Until the list is downloaded, tickets can only be checked with a connection. You can also check guests in by hand: Dashboard > event > Check in.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lastniki, upravitelji in vratarji skenirajo s kamero: odpri Profil > Moji klubi, tapni svoj klub, nato Skeniraj vstopnico (lastniki se najprej preklopijo na osebni profil: Settings (nastavitve) > Switch to personal account (preklop na osebni račun)). Skener se odpre takoj — dogodka ne izbiraš. Zajame klubove dogodke od 12 ur pred začetkom do 6 ur po koncu. Usmeri kamero v QR kodo gosta.\n\nZeleno DOBRODOŠLI pomeni, da gosta spustiš noter. Rdeče pomeni ne (na primer ŽE SKENIRANO, VRNJENO, PREKLICANO, NEPLAČANO ali NEVELJAVNA KODA). Zlata vrstica označuje VIP mizo, bela gosta s seznama gostov. Tapni Naprej za naslednjega gosta.\n\nRumeno pomeni, da telefon vstopnice ne more preveriti sam. Če se odločiš gosta spustiti, tapni Spusti; strežnik preveri pozneje, vse, kar ni v redu, pa se pokaže pod Konflikti (trikotnik, zgoraj desno). V temnih prostorih uporabi gumb svetilke.\n\nSkener deluje tudi brez signala: prenese seznam vstopnic, skene pa pošlje, ko je spet povezan. Dokler seznam ni prenesen, je vstopnice mogoče preveriti samo s povezavo. Goste lahko prijaviš tudi ročno: Pregled > dogodek > Prijavi vstop."
           }
         }
       }
@@ -17194,17 +17172,6 @@
         }
       }
     },
-    "Under Event performance, tap an event for Door check-in and VIP reservations, or tap View all.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pod Uspešnost dogodkov tapni dogodek za Vstop pri vratih in VIP rezervacije ali tapni Prikaži vse."
-          }
-        }
-      }
-    },
     "Sales shows revenue for the period you choose. Your payout is what is left after fee and refunds.": {
       "extractionState": "manual",
       "localizations": {
@@ -17597,17 +17564,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z Uredi mize in tloris dodaš mize, jih povlečeš na mesto in nastaviš sedeže in ceno."
-          }
-        }
-      }
-    },
-    "To take a phone reservation, go to Dashboard > event > VIP reservations.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rezervacijo po telefonu vneseš takole: Pregled > dogodek > VIP rezervacije."
           }
         }
       }
@@ -18785,6 +18741,204 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vstopi po članih ekipe"
+          }
+        }
+      }
+    },
+    "Under Event performance, tap an event for its Analysis and Door check-in, or tap View all.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pod Uspešnost dogodkov tapni dogodek za njegovo Analizo in Prijavo na vratih ali tapni Prikaži vse."
+          }
+        }
+      }
+    },
+    "To take a phone reservation, go to Profile > My Clubs > your club > Reservations and tap the event.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za rezervacijo po telefonu odpri Profil > Moji klubi > tvoj klub > Rezervacije in tapni dogodek."
+          }
+        }
+      }
+    },
+    "A yellow card with Let in and Skip stays until you tap one of them; other codes are not read until then.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rumena kartica z Spusti in Preskoči ostane, dokler ne tapneš enega od gumbov; do takrat se druge kode ne berejo."
+          }
+        }
+      }
+    },
+    "If a guest you already let in shows the same code again (for example a screenshot), the scanner shows SAME TICKET AGAIN in red.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Če gost, ki si ga že spustil noter, spet pokaže isto kodo (na primer posnetek zaslona), skener pokaže rdeče ISTA VSTOPNICA ZNOVA."
+          }
+        }
+      }
+    },
+    "SAME TICKET AGAIN": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISTA VSTOPNICA ZNOVA"
+          }
+        }
+      }
+    },
+    "SAME TICKET TWICE": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISTA VSTOPNICA DVAKRAT"
+          }
+        }
+      }
+    },
+    "The same ticket is shown twice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ista vstopnica je prikazana dvakrat."
+          }
+        }
+      }
+    },
+    "Let in %lld s ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spuščen pred %lld s"
+          }
+        }
+      }
+    },
+    "Let in %lld min ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spuščen pred %lld min"
+          }
+        }
+      }
+    },
+    "%lld s ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pred %lld s"
+          }
+        }
+      }
+    },
+    "%lld min ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pred %lld min"
+          }
+        }
+      }
+    },
+    "Shown again": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikazano znova"
+          }
+        }
+      }
+    },
+    "One ticket at a time": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ena vstopnica naenkrat"
+          }
+        }
+      }
+    },
+    "Scanning paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skeniranje je ustavljeno"
+          }
+        }
+      }
+    },
+    "Previous: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prejšnji: %@"
+          }
+        }
+      }
+    },
+    "Day": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dan"
+          }
+        }
+      }
+    },
+    "Time": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ura"
+          }
+        }
+      }
+    },
+    "Entries": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vstopi"
           }
         }
       }

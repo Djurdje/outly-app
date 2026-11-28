@@ -56,8 +56,17 @@ enum SkenRazlogZavrnitve {
     /// Oznake, ki jih pozna naslov(); vse drugo je »refused«.
     static let znani: Set<String> = [
         "already_used", "transferred", "refunded", "void", "unpaid", "payment_disputed", "wrong_event", "not_today",
-        "invalid", "no_access", "wrong_club", "unknown", "event_cancelled", "refused",
+        "invalid", "no_access", "wrong_club", "unknown", "event_cancelled", "refused", "same_again", "same_twice",
     ]
+
+    /// Odgovor spletnega POST /business/tickets/scan (stara koda v1): ISTA preslikava kot SkenPrikaz.iz(_ r: ScanResult) - kartica za
+    /// void / refunded / invalid / transferred pokaze »REFUSED«, zato tudi seznam (ne »CANCELLED« itd.), da je naslov enak.
+    static func izSpletnega(_ rezultat: String) -> String {
+        switch rezultat {
+        case "already_used", "wrong_club", "unknown", "unpaid", "not_today", "event_cancelled", "payment_disputed": return rezultat
+        default: return "refused"
+        }
+    }
 
     /// Lokalna rdeca sodba. Rumeni razlogi tu ne nastopajo (niso zavrnitev); ce kdaj, so »refused«.
     static func iz(_ r: SkenSodba.Razlog) -> String {
@@ -95,6 +104,8 @@ enum SkenRazlogZavrnitve {
         case "wrong_club": return String(localized: "WRONG CLUB")
         case "unknown": return String(localized: "UNKNOWN TICKET")
         case "event_cancelled": return String(localized: "EVENT CANCELLED")
+        case "same_again": return String(localized: "SAME TICKET AGAIN")
+        case "same_twice": return String(localized: "SAME TICKET TWICE")
         default: return String(localized: "REFUSED")
         }
     }
@@ -114,8 +125,29 @@ final class SkenZavrnjeniShramba {
     private let ime: String
     /// Od najstarejsega do najnovejsega.
     private(set) var zapisi: [SkenZavrnjen] = []
-    /// false: zadnji zapis na disk ni uspel (zapisi so samo v pomnilniku).
+    /// false: zadnji zapis na disk ni uspel (zapisi so samo v pomnilniku). Ne vpliva na napis »Scans could not be saved« (ta velja za
+    /// vrsto skenov).
     private(set) var zapisUspel = true
+    /// Zapis na disk tece LOCENO od odlocitve (pred prikazom rezultata ne caka na disk); novejse stanje nadomesti starejse (zadnji zmaga).
+    private var zapisVTeku: Task<Void, Never>?
+    private var zapisPotreben = false
+
+    /// Ena shramba na klub in mapo v procesu (kot SkenVrsta.deljena): dve seji (skener in priprava v ozadju) si ne prepisujeta datoteke.
+    private static var skupne: [String: SkenZavrnjeniShramba] = [:]
+
+    static func deljena(disk: SkenDisk, klub: Int) -> SkenZavrnjeniShramba {
+        let kljuc = disk.mapa.path + "#" + String(klub)
+        if let s = skupne[kljuc] { return s }
+        let nova = SkenZavrnjeniShramba(disk: disk, klub: klub)
+        skupne[kljuc] = nova
+        return nova
+    }
+
+    /// Odjava: pomnilnik in datoteke vseh klubov v mapi gredo stran (ime imetnika je podatek kluba).
+    static func pocistiVse(disk: SkenDisk) {
+        let predpona = disk.mapa.path + "#"
+        for (k, s) in skupne where k.hasPrefix(predpona) { s.pobrisiVse() }
+    }
 
     init(disk: SkenDisk, klub: Int, zdaj: Date = Date()) {
         self.disk = disk
@@ -136,7 +168,8 @@ final class SkenZavrnjeniShramba {
     func dodaj(_ z: SkenZavrnjen) -> Bool {
         zapisi.append(z)
         if zapisi.count > Self.najvecZapisov { zapisi.removeFirst(zapisi.count - Self.najvecZapisov) }
-        return shrani()
+        shrani()
+        return true
     }
 
     /// Pobrise zapise, ki ne smejo ostati: starejsi od 24 h; zapis z dogodkom, ki ni vec aktiven; zapis brez dogodka, ko ni aktivnega
@@ -173,20 +206,48 @@ final class SkenZavrnjeniShramba {
         return urejeni.prefix(Self.najvecVPrikazu).map { $0.element }
     }
 
-    @discardableResult
-    private func shrani() -> Bool {
-        let ok: Bool
-        if zapisi.isEmpty {
-            disk.izbrisi(ime)
-            ok = true
-        } else {
-            ok = disk.zapisi(zapisi, ime)
+    /// Nacrtuje zapis stanja na disk v locenem opravilu (izven glavne niti); vec zahtev se zdruzi, zapise se zadnje stanje.
+    private func shrani() {
+        zapisPotreben = true
+        guard zapisVTeku == nil else { return }
+        let disk = self.disk, ime = self.ime
+        zapisVTeku = Task { @MainActor [weak self] in
+            while let s = self, s.zapisPotreben {
+                s.zapisPotreben = false
+                let kopija = s.zapisi
+                let ok = await Task.detached { () -> Bool in
+                    if kopija.isEmpty { disk.izbrisi(ime); return true }
+                    return disk.zapisi(kopija, ime)
+                }.value
+                s.zapisUspel = ok
+            }
+            self?.zapisVTeku = nil
         }
-        zapisUspel = ok
-        return ok
+    }
+
+    /// Pocaka, da je zadnje stanje na disku (testi, odjava).
+    func pocakajZapis() async {
+        while let t = zapisVTeku { await t.value }
     }
 }
 
 extension SkenDisk {
     static func imeZavrnjenih(klub: Int) -> String { "zavrnjeni-\(klub).json" }
+    static let predponaZavrnjenih = "zavrnjeni-"
+}
+
+extension SkenZavrnjeniShramba {
+    /// Cistilo na disku brez seje (SkenPredpriprava.pocistiStare, ob zagonu): datoteka zavrnjenih, ki ni bila spremenjena > 24 h, se
+    /// pobrise; sicer se iz nje odstranijo zapisi, starejsi od 24 h (prazna datoteka se pobrise). Koristno, ce skener po dogodku ni
+    /// bil odprt (shramba sama obreze zapise samo, ko tece seja).
+    nonisolated static func pocistiStareDatoteke(disk: SkenDisk, zdaj: Date = Date()) {
+        let meja = zdaj.addingTimeInterval(-najdaljeSekunde)
+        for ime in disk.imena() where ime.hasPrefix(SkenDisk.predponaZavrnjenih) && ime.hasSuffix(".json") {
+            if let m = disk.spremenjeno(ime), m < meja { disk.izbrisi(ime); continue }
+            guard let zapisi = disk.preberi([SkenZavrnjen].self, ime) else { continue }
+            let ostali = zapisi.filter { $0.ob >= meja }
+            if ostali.count == zapisi.count { continue }
+            if ostali.isEmpty { disk.izbrisi(ime) } else { disk.zapisi(ostali, ime) }
+        }
+    }
 }
