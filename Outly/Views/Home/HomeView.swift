@@ -75,7 +75,7 @@ struct HomeView: View {
     private var interestedUpcoming: [FriendPlan] {
         myPlans
             .filter { $0.myPlan == .interested }
-            .filter { ($0.event.startDate ?? .distantFuture) >= Date().addingTimeInterval(-6 * 3600) }
+            .filter { !$0.event.hasEnded }
             .sorted { ($0.event.startDate ?? .distantFuture) < ($1.event.startDate ?? .distantFuture) }
     }
 

@@ -7,8 +7,9 @@ import Foundation
 /// se vedno izpise formatirano ceno "0.00" (glej komentar v kodi in preveri spodaj).
 final class APIEventPriceLabelTests: XCTestCase {
 
-    /// `time_status` nadzoruje `isPast` neposredno (glej APIEvent.isPast), zato lahko teste
-    /// pisemo brez odvisnosti od trenutnega datuma: "coming_soon" = ni pretekel, "popular" = pretekel.
+    /// `lifecycle` nadzoruje `hasEnded` neposredno (glej APIEvent.hasEnded), zato lahko teste
+    /// pisemo brez odvisnosti od trenutnega datuma: "upcoming" = ni koncan, "ended" = koncan.
+    /// `time_status` pomeni samo "ze zacet" (popular) in za koncan dogodek ni merodajen.
     private func makeEvent(
         priceCents: Int? = nil,
         currency: String? = nil,
@@ -16,7 +17,8 @@ final class APIEventPriceLabelTests: XCTestCase {
         availability: String? = nil,
         capacity: Int? = nil,
         soldCount: Int = 0,
-        timeStatus: String = "coming_soon"
+        timeStatus: String = "coming_soon",
+        lifecycle: String = "upcoming"
     ) throws -> APIEvent {
         let priceJSON = priceCents.map { "\($0)" } ?? "null"
         let currencyJSON = currency.map { "\"\($0)\"" } ?? "null"
@@ -36,6 +38,7 @@ final class APIEventPriceLabelTests: XCTestCase {
             "genres": [],
             "status": "published",
             "time_status": "\(timeStatus)",
+            "lifecycle": "\(lifecycle)",
             "ticket_price_cents": \(priceJSON),
             "currency": \(currencyJSON),
             "ticket_url": \(urlJSON),
@@ -99,7 +102,7 @@ final class APIEventPriceLabelTests: XCTestCase {
     // MARK: - badgeText
 
     func testBadgeTextHiddenForPastEvents() throws {
-        let e = try makeEvent(priceCents: 0, timeStatus: "popular")
+        let e = try makeEvent(priceCents: 0, timeStatus: "popular", lifecycle: "ended")
         XCTAssertNil(e.badgeText)
     }
 

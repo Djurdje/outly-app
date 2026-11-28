@@ -19,10 +19,10 @@ struct SavedView: View {
     private var interested: [FriendPlan] { plans.filter { $0.myPlan == .interested } }
 
     private var upcoming: [FriendPlan] {
-        interested.filter { ($0.event.startDate ?? .distantFuture) >= Date().addingTimeInterval(-6 * 3600) }
+        interested.filter { !$0.event.hasEnded }
     }
     private var past: [FriendPlan] {
-        interested.filter { ($0.event.startDate ?? .distantFuture) < Date().addingTimeInterval(-6 * 3600) }
+        interested.filter { $0.event.hasEnded }
     }
 
     var body: some View {

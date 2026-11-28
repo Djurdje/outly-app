@@ -324,7 +324,8 @@ enum DateParsing {
 
 extension APIEvent {
     /// Dogodek je KONCAN (backend 019). Backend odloci po `COALESCE(end_at, start_at + 8 h)`;
-    /// ce polja ni (star backend), isto izracunamo tu, da se meja ne razide.
+    /// ce polja ni (star backend), isto izracunamo tu, da se meja ne razide. Rezerva po datumu velja le, ce `lifecycle`
+    /// NI "ended"/"live"/"upcoming" (privzetek ob manjkajocem polju je "upcoming", zato jo dosezejo samo neznane vrednosti).
     var hasEnded: Bool {
         if lifecycle == "ended" { return true }
         if lifecycle == "live" || lifecycle == "upcoming" { return false }
@@ -394,7 +395,7 @@ extension APIEvent {
 
     /// Kratka oznaka za kartico ali nil, ce ni nic posebnega.
     var badgeText: String? {
-        if isPast { return nil }
+        if hasEnded { return nil }
         if isSoldOut { return String(localized: "SOLD OUT") }
         if isFewLeft, let n = ticketsLeft { return n == 1 ? String(localized: "LAST ONE") : String(localized: "\(n) LEFT") }
         if ticketPriceCents == nil, let u = ticketUrl, !u.isEmpty { return nil }
@@ -404,6 +405,7 @@ extension APIEvent {
 
     var isToday: Bool {
         guard let d = startDate else { return false }
+        if d <= Date() { return !hasEnded }   // dogodek, ki tece, je se "Tonight"
         return Calendar.current.isDateInToday(d) || (d > Date() && d.timeIntervalSinceNow < 6 * 3600)
     }
 
