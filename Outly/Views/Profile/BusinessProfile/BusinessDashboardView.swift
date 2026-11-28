@@ -628,8 +628,7 @@ struct EventTicketsView: View {
     @State private var delujoc: Int?
     /// VIP rezervacije (backend 025). nil = se ni naloženo ali star streznik brez poti -> razdelka ni.
     @State private var vip: BusinessEventVip?
-    /// Rezervacija po telefonu: miza za list "Mark as reserved", miza za potrditev "Release", napaka zadnjega dejanja.
-    @State private var rezervirajMizo: VipBusinessTable?
+    /// Miza za potrditev "Release", napaka zadnjega dejanja. (Dodajanje rezervacije po telefonu je pod Reservations, #444 C2.)
     @State private var sprostiMizo: VipBusinessTable?
     @State private var delujocaMiza: Int?
     @State private var vipNapaka: String?
@@ -856,10 +855,6 @@ struct EventTicketsView: View {
             nalozeno = true
             await load()
         }
-        .sheet(item: $rezervirajMizo) { m in
-            VipHoldSheet(eventId: event.id, miza: m, onDone: { vip = $0 }, onNapaka: { Task { await naloziVip() } })
-                .environmentObject(session)
-        }
         // presenting: akcija dobi svojo kopijo mize - ne zanasa se na @State, ki ga SwiftUI ob zaprtju lahko pobrise prej.
         .confirmationDialog(
             "Release this reservation?",
@@ -887,7 +882,7 @@ struct EventTicketsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    // MARK: - VIP rezervacije (tloris in cene se urejajo na outly.si/app; rezervacijo po telefonu klub doda tu)
+    // MARK: - VIP rezervacije (tloris in cene se urejajo na outly.si/app; rezervacijo po telefonu klub doda pod Reservations, #444 C)
 
     @ViewBuilder
     private var vipRezervacije: some View {
@@ -924,53 +919,8 @@ struct EventTicketsView: View {
                     Text("No reservations yet")
                         .font(.subheadline).foregroundColor(.white.opacity(0.6))
                 }
-
-                if smeUrejatiRezervacije && !vip.prosteMize.isEmpty {
-                    Text("Available")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
-                        .padding(.top, 6)
-                    VStack(spacing: 8) {
-                        ForEach(vip.prosteMize) { m in
-                            vrsticaProste(m)
-                        }
-                    }
-                }
             }
         }
-    }
-
-    /// Prosta miza + "Mark as reserved" (lastnik, manager).
-    private func vrsticaProste(_ m: VipBusinessTable) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: VipOznaka.miza(m.label))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white)
-                if m.seats > 0 {
-                    Text("Up to \(m.seats) people")
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.55))
-                }
-            }
-            Spacer(minLength: 8)
-            Button {
-                vipNapaka = nil
-                rezervirajMizo = m
-            } label: {
-                Text("Mark as reserved")
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(Color.white.opacity(0.15))
-                    .clipShape(Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     /// Miza, ki jo je klub rezerviral po telefonu: ime gosta, opomba, "Release" (lastnik, manager).
