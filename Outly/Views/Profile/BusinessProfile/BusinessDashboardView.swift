@@ -632,6 +632,8 @@ struct EventTicketsView: View {
     @State private var sprostiMizo: VipBusinessTable?
     @State private var delujocaMiza: Int?
     @State private var vipNapaka: String?
+    /// Analiza dogodka (#444 D3). nil = se ni naloženo, starejsi streznik poti nima (404) ali uporabnik ni owner/manager -> razdelka ni.
+    @State private var analiza: EventAnalytics?
 
     /// Rezervacijo po telefonu sme dodati/sprostiti samo lastnik in manager; vratar vidi, spreminjati ne more.
     private var smeUrejatiRezervacije: Bool { session.me?.canManageClub ?? false }
@@ -645,6 +647,10 @@ struct EventTicketsView: View {
                     .font(.system(size: 26, weight: .bold))
                     .foregroundColor(.white)
                     .padding(.top, 6)
+
+                if let analiza, smeUrejatiRezervacije {
+                    EventAnalysisSection(analiza: analiza)
+                }
 
                 HStack(spacing: 14) {
                     stevilka(stevci.map { "\($0.sold)" } ?? "–", "sold")
@@ -842,6 +848,9 @@ struct EventTicketsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
         .onAppear { vidno = true }
+        // Analiza (samo owner, manager): enkrat ob prikazu, ne ob vsakem iskanju po seznamu. Tiho: 404 (star backend), 403 in omrezne
+        // napake pomenijo »razdelka ni«; seznam vstopnic zaradi tega ne sme odpovedati. Backend jo predpomni ~60 s.
+        .task { await naloziAnalizo() }
         .onDisappear {
             vidno = false
             osvezitevPoVpisu?.cancel()
@@ -1136,6 +1145,16 @@ struct EventTicketsView: View {
         } catch {
             // Preklic (nova osvezitev po vpisu) ni napaka: razdelek VIP nad seznamom ne sme izginiti, sicer vrstice skocijo pod prstom.
             vip = VrataSeznam.vipPoNapaki(error, prejsnji: vip)
+        }
+    }
+
+    private func naloziAnalizo() async {
+        guard smeUrejatiRezervacije else { return }
+        do {
+            analiza = try await APIClient.shared.fetchEventAnalytics(eventId: event.id, token: session.token)
+        } catch {
+            // Preklic ni napaka (ostane, kar je ze nalozeno); sicer razdelka ni.
+            if !(error is CancellationError) && !VrataSeznam.jePreklic(error) { analiza = nil }
         }
     }
 

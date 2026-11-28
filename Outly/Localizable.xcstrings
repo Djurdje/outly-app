@@ -18579,6 +18579,215 @@
           }
         }
       }
+    },
+    "Event analysis": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analiza dogodka"
+          }
+        }
+      }
+    },
+    "Sold": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prodano"
+          }
+        }
+      }
+    },
+    "Net": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neto"
+          }
+        }
+      }
+    },
+    "Sales by day": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prodaja po dnevih"
+          }
+        }
+      }
+    },
+    "Entries by time": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vstopi po času"
+          }
+        }
+      }
+    },
+    "Peak entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrh vstopov"
+          }
+        }
+      }
+    },
+    "Not arrived": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Še niso prišli"
+          }
+        }
+      }
+    },
+    "Orders": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naročila"
+          }
+        }
+      }
+    },
+    "Buyers": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kupci"
+          }
+        }
+      }
+    },
+    "Avg. tickets per order": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Povp. vstopnic na naročilo"
+          }
+        }
+      }
+    },
+    "Guest checkout orders": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naročila brez računa"
+          }
+        }
+      }
+    },
+    "Refunded tickets": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrnjene vstopnice"
+          }
+        }
+      }
+    },
+    "Refunded amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrnjen znesek"
+          }
+        }
+      }
+    },
+    "Fees": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provizije"
+          }
+        }
+      }
+    },
+    "Promo code orders": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naročila s promo kodo"
+          }
+        }
+      }
+    },
+    "Bought after I'm in": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kupili po »Grem zraven«"
+          }
+        }
+      }
+    },
+    "Total tables": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vseh miz"
+          }
+        }
+      }
+    },
+    "Booked in the app": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rezervirano v aplikaciji"
+          }
+        }
+      }
+    },
+    "Entries by team member": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vstopi po članih ekipe"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
