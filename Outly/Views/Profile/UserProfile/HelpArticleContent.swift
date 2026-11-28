@@ -797,7 +797,7 @@ extension HelpArticle {
                 String(localized: "Point the camera at the guest's QR code."),
                 String(localized: "Green WELCOME IN means you let the guest in."),
                 String(localized: "Red means no. Do not let the guest in."),
-                String(localized: "Tap Next for the following guest."),
+                String(localized: "Point the camera at the next guest's QR code. The result disappears by itself."),
             ],
             notes: [
                 String(localized: "Owners, managers and door staff scan with the camera. Owners first switch to their personal profile: Settings > Switch to personal account."),

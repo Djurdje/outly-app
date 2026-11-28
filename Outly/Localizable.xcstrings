@@ -17282,17 +17282,6 @@
         }
       }
     },
-    "Tap Next for the following guest.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tapni Naprej za naslednjega gosta."
-          }
-        }
-      }
-    },
     "Owners, managers and door staff scan with the camera. Owners first switch to their personal profile: Settings > Switch to personal account.": {
       "extractionState": "manual",
       "localizations": {
@@ -18521,6 +18510,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "To je drug račun, kot je tisti, s katerim si prijavljen."
+          }
+        }
+      }
+    },
+    "Point the camera at the next guest's QR code. The result disappears by itself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usmeri kamero v QR kodo naslednjega gosta. Rezultat izgine sam."
           }
         }
       }

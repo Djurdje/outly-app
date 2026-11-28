@@ -28,6 +28,21 @@ struct SkenPrikaz: Equatable {
     /// Za zvok/haptiko.
     var uspesen: Bool { barva == .zeleno }
 
+    /// Kako dolgo kartica ostane na zaslonu, ce je vratar ne zapre sam (gumba »Next« ni vec, backend issue #444 A3).
+    /// nil = ostane, dokler vratar ne odloci: rumeno z »Let in« je njegova odlocitev (A4: »Let in« ali »Skip«).
+    /// Zeleno 4 s (z VIP ali guest list oznako 6 s, da jo vratar prebere), rdece in rumeno brez odlocitve 6 s.
+    static let trajanjeZeleno: TimeInterval = 4
+    static let trajanjeZelenoZOznako: TimeInterval = 6
+    static let trajanjeRdeceInRumeno: TimeInterval = 6
+
+    var trajanjeKartice: TimeInterval? {
+        if ponudiVstop { return nil }
+        switch barva {
+        case .zeleno: return (vip != nil || guestList != nil) ? Self.trajanjeZelenoZOznako : Self.trajanjeZeleno
+        case .rdece, .rumeno: return Self.trajanjeRdeceInRumeno
+        }
+    }
+
     static func cas(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 
     /// Cas prenosa seznama: samo ura, ce je danes, sicer datum in ura (M11).

@@ -5,7 +5,7 @@ import FoundationNetworking
 #endif
 @testable import Outly
 
-// Varnostni pregled 5. 10. 2026: vstopnice brez signala (VstopniceShramba), zadrzek iste kode po »Next« (SkenZadrzek),
+// Varnostni pregled 5. 10. 2026: vstopnice brez signala (VstopniceShramba), drseci zadrzek iste kode (SkenZadrzek),
 // odpovedan dogodek na vratih (event_cancelled).
 
 private func vstopnica(id: Int, status: String = "valid", qr: String = "o2.telo.podpis") -> APITicket {
@@ -114,19 +114,88 @@ final class VstopniceShrambaTests: XCTestCase {
 }
 
 final class SkenZadrzekTests: XCTestCase {
-    func testIstaKodaPoNextJeZadrzana3s() {
+    private let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+
+    func testIstaKodaJeZadrzana3sOdZadnjegaPojava() {
         var z = SkenZadrzek()
-        let t0 = Date(timeIntervalSince1970: 1_790_000_000)
-        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0))
-        z.zadrzi("koda", zdaj: t0)
+        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0))          // se ni imela odlocitve: normalen sken
+        z.zabelezi("koda", zdaj: t0)
         XCTAssertTrue(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(2.9)))
         XCTAssertFalse(z.ignoriraj("druga", zdaj: t0.addingTimeInterval(1)))     // drug gost gre takoj
-        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(3.0)))    // po 3 s spet bere
-        z.zadrzi("koda", zdaj: t0)
+    }
+
+    /// Drseci zadrzek: vsak pojav v kadru podaljsa zadrzek, tudi ce kamera isto kodo vidi dlje kot 3 s.
+    func testVsakPojavPodaljsaZadrzek() {
+        var z = SkenZadrzek()
+        z.zabelezi("koda", zdaj: t0)
+        for s in [2.0, 4.0, 6.0, 8.0] {   // vsak pojav < 3 s po prejsnjem
+            XCTAssertTrue(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(s)), "pojav ob \(s) s")
+        }
+        XCTAssertTrue(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(10.9)))
+    }
+
+    /// Po 3 s premora (koda ni bila v kadru) je koda normalen nov sken; zadrzek se pozabi, ne ostane za vedno.
+    func testPoPremoru3sJeNormalenNovSken() {
+        var z = SkenZadrzek()
+        z.zabelezi("koda", zdaj: t0)
+        XCTAssertTrue(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(1)))
+        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(4.0)))    // 3 s po zadnjem pojavu (1 s) = meja: spet bere
+        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(4.1)))    // pozabljena
+        XCTAssertNil(z.pojavi["koda"])
+    }
+
+    /// Gost A, ki se za gostom B vrne v kader, ne dobi rdecega: zadrzek velja za vec kod hkrati.
+    func testGostAPoGostuBJeSeZadrzan() {
+        var z = SkenZadrzek()
+        z.zabelezi("A", zdaj: t0)
+        XCTAssertFalse(z.ignoriraj("B", zdaj: t0.addingTimeInterval(1)))
+        z.zabelezi("B", zdaj: t0.addingTimeInterval(1))
+        XCTAssertTrue(z.ignoriraj("A", zdaj: t0.addingTimeInterval(2)))     // A se vrne 2 s po svojem pojavu
+        XCTAssertTrue(z.ignoriraj("B", zdaj: t0.addingTimeInterval(2.5)))
+    }
+
+    func testPomniZadnjih10Kod() {
+        var z = SkenZadrzek()
+        for i in 0..<10 { z.zabelezi("k\(i)", zdaj: t0.addingTimeInterval(Double(i) * 0.1)) }
+        XCTAssertEqual(z.pojavi.count, 10)
+        XCTAssertTrue(z.ignoriraj("k0", zdaj: t0.addingTimeInterval(1.0)))    // vseh 10 je se zadrzanih (k0 se podaljsa na 1,0 s)
+        z.zabelezi("k10", zdaj: t0.addingTimeInterval(1.1))                    // 11. koda izrine najstarejsi pojav (k1)
+        XCTAssertEqual(z.pojavi.count, 10)
+        XCTAssertFalse(z.ignoriraj("k1", zdaj: t0.addingTimeInterval(1.2)))
+        XCTAssertTrue(z.ignoriraj("k0", zdaj: t0.addingTimeInterval(1.2)))      // k0 ima novejsi pojav kot k1: ostane
+        XCTAssertTrue(z.ignoriraj("k10", zdaj: t0.addingTimeInterval(1.2)))
+    }
+
+    func testPocistiInPraznaKoda() {
+        var z = SkenZadrzek()
+        z.zabelezi("koda", zdaj: t0)
         z.pocisti()
         XCTAssertFalse(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(1)))
-        z.zadrzi("", zdaj: t0)
+        z.zabelezi("", zdaj: t0)
+        XCTAssertTrue(z.pojavi.isEmpty)
         XCTAssertFalse(z.ignoriraj("", zdaj: t0))
+    }
+}
+
+/// A3/A4 (backend issue #444): kako dolgo kartica rezultata ostane.
+final class SkenKarticaTrajanjeTests: XCTestCase {
+    func testZelena4sZOznako6s() {
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN").trajanjeKartice, 4)
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", vip: "VIP · T1").trajanjeKartice, 6)
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", guestList: "Guest list").trajanjeKartice, 6)
+    }
+
+    func testRdecaInRumenaBrezOdlocitve6s() {
+        XCTAssertEqual(SkenPrikaz(barva: .rdece, naslov: "X").trajanjeKartice, 6)
+        XCTAssertEqual(SkenPrikaz(barva: .rumeno, naslov: "X").trajanjeKartice, 6)
+        XCTAssertEqual(SkenPrikaz.iz(SkenSodba(razlog: .manjkaPodatkov), qr: "q").trajanjeKartice, 6)
+    }
+
+    /// Rumena z »Let in« je odlocitev vratarja: ne izgine sama.
+    func testRumenaZLetInOstane() {
+        let p = SkenPrikaz.iz(SkenSodba(razlog: .staraKoda), qr: "q")
+        XCTAssertTrue(p.ponudiVstop)
+        XCTAssertNil(p.trajanjeKartice)
     }
 }
 

@@ -14,7 +14,11 @@ import Accessibility
 ///
 /// Vse odlocanje je v SkenSeja (testirano); ta zaslon samo kaze stanje: povezava, stevilo cakajocih, cas zadnjega prenosa seznama.
 /// Na vratih (varnostni pregled 5. 10. 2026): zaslon med odprtim skenerjem ne ugasne, svetilka za temne prostore, kamera se po
-/// prekinitvi (klic, Control Center, reset medijskih storitev, vrnitev v ospredje) zazene znova, ista koda je po »Next« 3 s zadrzana.
+/// prekinitvi (klic, Control Center, reset medijskih storitev, vrnitev v ospredje) zazene znova.
+///
+/// Brez gumba »Next« (backend issue #444 A): kamera bere naprej, NOVA koda se obdela takoj in njena kartica zamenja prejsnjo (ena koda naenkrat).
+/// Ista koda, ki je ze dobila odlocitev, se spregleda, dokler je kamera vidi in 3 s po zadnjem pojavu (SkenZadrzek, po kodi, zadnjih ~10 kod).
+/// Kartica izgine sama (zeleno 4 s, z VIP/guest list 6 s, rdece in rumeno 6 s) ali z dotikom; rumeno z »Let in« ostane do »Let in« ali »Skip«.
 @MainActor
 struct QRScannerView: View {
     @EnvironmentObject private var session: SessionStore
@@ -23,15 +27,16 @@ struct QRScannerView: View {
     @StateObject private var seja: SkenSeja
     @State private var omrezje = SkenOmrezje()
 
-    @State private var zadnjaKoda = ""
     @State private var prikaz: SkenPrikaz?
+    /// Casovnik, ki kartico skrije sam (A3); nova odlocitev ali dotik ga preklice.
+    @State private var skritje: Task<Void, Never>?
     /// Ena koda naenkrat (ni prikazano; »Checking…« kaze seja samo ob spletnem preverjanju).
     @State private var obdelava = false
     @State private var dovoljenje: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var pokaziKonflikte = false
     /// Koda v1, ki jo vratar zeli spustiti sam: najprej potrdi (P4), sele nato gre v vrsto.
     @State private var zaPotrditev: String?
-    /// Po »Next« se ista koda (gost je se v kadru) 3 s ne prebere znova.
+    /// Koda, ki je ze dobila odlocitev, se ne prebere znova, dokler je gost v kadru in 3 s po zadnjem pojavu.
     @State private var zadrzek = SkenZadrzek()
     @State private var svetilka = false
     private static let imaSvetilko = AVCaptureDevice.default(for: .video)?.hasTorch ?? false
@@ -91,7 +96,8 @@ struct QRScannerView: View {
             Button("Let in") {
                 if let qr = zaPotrditev {
                     let p = seja.spustiRocno(qr: qr)
-                    prikaz = p
+                    zadrzek.zabelezi(qr)   // gost je se v kadru: ista koda se ne sme takoj znova prebrati (rdece »ALREADY SCANNED«)
+                    pokazi(p)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     napovejRezultat(p)
                 }
@@ -111,8 +117,7 @@ struct QRScannerView: View {
         .onChange(of: seja.aktivni.isEmpty) { _, prazen in
             // Okno zadnjega dogodka se je zaprlo: skener izgine, zato ne ostane odprt rezultat, zadrzek ali prizgana svetilka.
             if prazen {
-                prikaz = nil
-                zadnjaKoda = ""
+                zapriKartico()
                 zadrzek.pocisti()
                 svetilka = false
             }
@@ -131,6 +136,7 @@ struct QRScannerView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             svetilka = false
+            skritje?.cancel()
             omrezje.ustavi()
             seja.ustavi()
             // Zadnji poskus pred odhodom (spostuje odmik zasedene baze, #108); kar ostane, je na disku in se poslje ob naslednjem odprtju skenerja.
@@ -393,13 +399,7 @@ struct QRScannerView: View {
                             .font(.subheadline).foregroundColor(.white.opacity(0.8))
                     }
                 }
-                Spacer()
-                Button("Next") { naprej() }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color.white.opacity(0.15))
-                    .clipShape(Capsule())
+                Spacer(minLength: 0)
             }
 
             if let o = p.opomba {
@@ -446,17 +446,31 @@ struct QRScannerView: View {
             }
 
             // Rumeno: aplikacija gosta ne spusti sama. Vratar odloci; sken gre v vrsto in ga streznik preveri naknadno.
+            // Kartica ostane do »Let in« ali »Skip«; dokler je odprta, se druge kode ne obdelujejo (A4).
             if p.ponudiVstop, let qr = p.qr {
-                Button {
-                    zaPotrditev = qr
-                } label: {
-                    Text("Let in")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                HStack(spacing: 10) {
+                    Button {
+                        zapriKartico()
+                    } label: {
+                        Text("Skip")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            .background(Color.white.opacity(0.15))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    Button {
+                        zaPotrditev = qr
+                    } label: {
+                        Text("Let in")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
                 }
             }
         }
@@ -464,24 +478,41 @@ struct QRScannerView: View {
         .background(barva.opacity(0.25))
         .background(Color.black.opacity(0.85))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        // Dotik kartice jo zapre takoj (A3); kartica z odlocitvijo vratarja (»Let in« / »Skip«) se zapre samo z gumbom.
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .onTapGesture { if p.trajanjeKartice != nil { zapriKartico() } }
     }
 
-    private func naprej() {
-        // Gost, ki je ze noter, je lahko se v kadru: njegove kode 3 s ne beremo znova (sicer rdece »ALREADY SCANNED«).
-        zadrzek.zadrzi(zadnjaKoda)
+    /// Pokaze rezultat. Kartica zamenja prejsnjo; po `trajanjeKartice` se skrije sama (nil: ostane do odlocitve vratarja).
+    private func pokazi(_ p: SkenPrikaz) {
+        skritje?.cancel()
+        skritje = nil
+        prikaz = p
+        guard let trajanje = p.trajanjeKartice else { return }
+        skritje = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(trajanje))
+            if !Task.isCancelled { prikaz = nil }
+        }
+    }
+
+    private func zapriKartico() {
+        skritje?.cancel()
+        skritje = nil
         prikaz = nil
-        zadnjaKoda = ""
     }
 
     private func obravnavaj(_ koda: String) {
-        // Ista koda ostane v kadru vec okvirjev zapored; odlocamo samo ob spremembi in ko ni odprtega rezultata.
-        guard koda != zadnjaKoda, !obdelava, prikaz == nil, !zadrzek.ignoriraj(koda) else { return }
-        zadnjaKoda = koda
+        // Gost, ki je ze dobil odlocitev, je se v kadru: spregledan pojav podaljsa zadrzek, se ne steje in ne vibrira (A2).
+        guard !zadrzek.ignoriraj(koda) else { return }
+        // Ena koda naenkrat: med »Checking…« se nove kode ne obdelujejo (ne cakajo v vrsti); rumena kartica z »Let in« je odlocitev
+        // vratarja, dokler je odprta (ali dokler tece potrditev), druge kode ne gredo skozi (A4).
+        guard !obdelava, prikaz?.ponudiVstop != true, zaPotrditev == nil else { return }
+        zadrzek.zabelezi(koda)
         obdelava = true
         Task {
             defer { obdelava = false }
             let p = await seja.skeniraj(koda)
-            prikaz = p
+            pokazi(p)
             let g = UINotificationFeedbackGenerator()
             switch p.barva {
             case .zeleno: g.notificationOccurred(.success)
