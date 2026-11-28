@@ -76,39 +76,50 @@ final class SkenPrisotnostTests: XCTestCase {
         XCTAssertTrue(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(1.5)))
     }
 
-    /// Zelena ne izgine prej kot 1,5 s, tudi ce koda takoj izgine; in ne, dokler je koda prisotna (do najvec 4 s).
-    func testT3b_ZelenaOstaneDokJeKodaPrisotna() {
+    /// Zelena ne izgine prej kot 1,5 s, tudi ce koda takoj izgine; ostane, dokler je koda brez vrzeli (do najvec 2,5 s).
+    func testT3b_ZelenaOstaneDokJeKodaPrisotnaBrezVrzeli() {
         let p = SkenPrisotnost()
         zelena(p, "X", ob: 0)
         let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN")
-        XCTAssertEqual(p.okvir(["X"], zdaj: t(0.5)), .nic)
-        XCTAssertEqual(p.okvir(["X"], zdaj: t(1.2)), .nic)   // presledek 0,7 s < 0,8 s: koda je se prisotna
-        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(1.6)))   // pojav pred 0,4 s
-        XCTAssertTrue(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(2.3)))    // odsotna 1,1 s
+        for i in 1...24 { XCTAssertEqual(p.okvir(["X"], zdaj: t(Double(i) / 10)), .nic, "okvir ob \(i) desetink") }   // brez vrzeli >= 0,3 s
+        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(1.6)))
+        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(2.4)))
     }
 
     // MARK: T4
 
-    /// T4: X zelena ob 0 s, v kadru neprekinjeno 10 s -> zelena skrita ob 4 s, nobene nove odlocitve, nobene rdece.
-    func testT4_PrisotnaKodaNeSprozaNicJeZelenaSkritaPo4s() {
+    /// T4 (A v3): X zelena ob 0 s, v kadru neprekinjeno 10 s -> zelena skrita ob 2,5 s; nato RUMENA »SAME TICKET STILL IN FRAME« (enkrat), nobene
+    /// rdece in nobenega motorja.
+    func testT4_PrisotnaKodaNeSprozaRdeceZelenaTraja2_5s() {
         let p = SkenPrisotnost()
         zelena(p, "X", ob: 0)
         let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", podnaslov: "ana")
+        var rumenih = 0
         for i in 1...100 {
             let s = Double(i) / 10
-            XCTAssertEqual(p.okvir(["X"], zdaj: t(s)), .nic, "okvir ob \(s) s")
-            XCTAssertEqual(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(s)), s >= 4.0, "kartica ob \(s) s")
+            let u = p.okvir(["X"], zdaj: t(s))
+            if let r = pokazano(u) {
+                XCTAssertEqual(r.prikaz.barva, .rumeno, "ob \(s) s")
+                XCTAssertEqual(r.prikaz.naslov, "SAME TICKET STILL IN FRAME")
+                XCTAssertNil(r.zavrnitev, "ne steje")
+                XCTAssertGreaterThanOrEqual(s, 2.5)
+                rumenih += 1
+            } else {
+                XCTAssertEqual(u, .nic, "ob \(s) s")
+            }
+            XCTAssertEqual(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(s)), s >= 2.5, "kartica ob \(s) s")
         }
+        XCTAssertEqual(rumenih, 1)
     }
 
-    /// Z VIP ali guest list oznako najpozneje 6 s.
-    func testT4b_ZVipOznakoNajpozneje6s() {
+    /// Z VIP ali guest list oznako je zelena tudi najvec 2,5 s (A v3).
+    func testT4b_TudiZVipOznakoNajvec2_5s() {
         let p = SkenPrisotnost()
         zelena(p, "X", ob: 0)
         let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", vip: "VIP · T1")
-        _ = p.okvir(["X"], zdaj: t(5.9))
-        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(5.9)))
-        XCTAssertTrue(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(6.0)))
+        for i in 1...24 { _ = p.okvir(["X"], zdaj: t(Double(i) / 10)) }
+        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(2.4)))
+        XCTAssertTrue(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(2.5)))
     }
 
     // MARK: T5
@@ -134,8 +145,8 @@ final class SkenPrisotnostTests: XCTestCase {
     func testT6_VecKodVOkvirju() {
         let p = SkenPrisotnost()
         XCTAssertEqual(p.okvir(["X", "Y"], zdaj: t(0)), .namig)
-        XCTAssertTrue(p.namigVeljaDo(t(1.0)))
-        XCTAssertFalse(p.namigVeljaDo(t(1.6)))
+        XCTAssertTrue(p.namigVeljaDo(t(0.5)))
+        XCTAssertFalse(p.namigVeljaDo(t(1.0)))
         XCTAssertNil(p.zapisi["X"], "dve razlicni kodi: nobene odlocitve")
         let u = p.okvir(["X", "X"], zdaj: t(5))
         guard let r = pokazano(u) else { return XCTFail("pricakovana rdeca, dobil \(u)") }
@@ -143,8 +154,7 @@ final class SkenPrisotnostTests: XCTestCase {
         XCTAssertEqual(r.prikaz.barva, .rdece)
         XCTAssertEqual(r.zavrnitev?.razlog, "same_twice")
         // Dokler sta kopiji v kadru, se kartica ne ponavlja (tudi po blokadi).
-        XCTAssertEqual(p.okvir(["X", "X"], zdaj: t(5.03)), .nic)
-        XCTAssertEqual(p.okvir(["X", "X"], zdaj: t(8)), .nic)
+        for i in 1...30 { XCTAssertEqual(p.okvir(["X", "X"], zdaj: t(5 + Double(i) / 10)), .nic, "okvir ob \(i)") }
     }
 
     // MARK: T7
@@ -202,8 +212,11 @@ final class SkenPrisotnostTests: XCTestCase {
             XCTAssertEqual(p.okvir(["X"], zdaj: t(s), dovoli: false), .nic, "ob \(s) s")
             s += 0.3
         }
-        // Premor mine, koda je ves cas v kadru: nobene rdece.
-        XCTAssertEqual(p.okvir(["X"], zdaj: t(5.2)), .nic)
+        // Premor mine, koda je ves cas v kadru: nobene rdece in nobenega motorja; po koncu zelene samo rumeno obvestilo (ne steje).
+        let u = p.okvir(["X"], zdaj: t(5.2))
+        XCTAssertFalse(jeSkeniraj(u, "X"))
+        XCTAssertEqual(pokazano(u)?.prikaz.barva, .rumeno)
+        XCTAssertNil(pokazano(u)?.zavrnitev)
     }
 
     /// Vrnitev med premorom (list odprt) se NE izgubi: ko je odlocanje spet dovoljeno in je koda v kadru, dobi rdeco.
@@ -250,6 +263,126 @@ final class SkenPrisotnostTests: XCTestCase {
         XCTAssertTrue(p.karticaPotekla(rdeca, koda: "Z", odlocenoOb: t(0), zdaj: t(7.4)), "koda odsotna > 0,8 s in > 6 s")
         let letIn = SkenPrikaz.iz(SkenSodba(razlog: .staraKoda), qr: "q")
         XCTAssertFalse(p.karticaPotekla(letIn, koda: "q", odlocenoOb: t(0), zdaj: t(600)))
+    }
+
+    // MARK: A v3
+
+    /// T12: vrzel 0,5 s pri 1,0 s -> zelena se konca najpozneje ob 1,5 s; X je se v kadru -> rumena »SAME TICKET STILL IN FRAME« (ne rdeca, ne motor).
+    func testT12_VrzelKonecZeleneInRumena() {
+        let p = SkenPrisotnost()
+        zelena(p, "X", ob: 0)
+        let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", podnaslov: "ana")
+        for i in 1...10 { XCTAssertEqual(p.okvir(["X"], zdaj: t(Double(i) / 10)), .nic) }   // do 1,0 s
+        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(1.2)), "prej kot 1,5 s ne")
+        let u = p.okvir(["X"], zdaj: t(1.5))   // po vrzeli 0,5 s (< 0,8 s: se ni »odsotna«)
+        guard let r = pokazano(u) else { return XCTFail("pricakovana rumena, dobil \(u)") }
+        XCTAssertEqual(r.prikaz.barva, .rumeno)
+        XCTAssertEqual(r.prikaz.naslov, "SAME TICKET STILL IN FRAME")
+        XCTAssertEqual(r.prikaz.vrsta, .vKadru)
+        XCTAssertNil(r.zavrnitev)
+        XCTAssertTrue(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(1.5)), "zelena se konca ob 1,5 s")
+        // Obvestilo se ne ponavlja; izgine, ko je koda odsotna.
+        XCTAssertEqual(p.okvir(["X"], zdaj: t(1.6)), .nic)
+        XCTAssertFalse(p.karticaPotekla(r.prikaz, koda: "X", odlocenoOb: t(1.5), zdaj: t(1.7)))
+        XCTAssertTrue(p.karticaPotekla(r.prikaz, koda: "X", odlocenoOb: t(1.5), zdaj: t(2.5)), "koda odsotna > 0,8 s")
+    }
+
+    /// T13: zastoj branja 1,0-3,0 s (prekinitev seje), B kaze X od 2,0 s -> zelena ugasne, ob prvem branju po zastoju RDECA »SAME TICKET AGAIN«.
+    func testT13_ZastojInPrekinitevPoVrnitviJeRdeca() {
+        let p = SkenPrisotnost()
+        zelena(p, "X", ob: 0)
+        for i in 1...10 { _ = p.okvir(["X"], zdaj: t(Double(i) / 10)) }
+        p.prekinitev()   // seja kamere prekinjena ob 1,0 s: vse odlocene kode so odsotne
+        let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN")
+        XCTAssertTrue(p.karticaPotekla(k, koda: "X", odlocenoOb: t(0), zdaj: t(1.6)), "zelena je ugasnila")
+        let u = p.okvir(["X"], zdaj: t(3.0))   // prvo branje po zastoju
+        XCTAssertEqual(pokazano(u)?.prikaz.naslov, "SAME TICKET AGAIN")
+        XCTAssertEqual(pokazano(u)?.prikaz.barva, .rdece)
+        XCTAssertEqual(pokazano(u)?.zavrnitev?.razlog, "same_again")
+    }
+
+    /// Prekinitev ne spremeni kode, ki se obdeluje (motor se je pravkar poklical).
+    func testPrekinitevNePokvariKodeVObdelavi() {
+        let p = SkenPrisotnost()
+        XCTAssertTrue(jeSkeniraj(p.okvir(["X"], zdaj: t(0)), "X"))
+        p.prekinitev()
+        XCTAssertEqual(p.okvir(["X"], zdaj: t(0.5)), .nic, "med obdelavo se koda ne odloci znova")
+    }
+
+    /// T14: A-jeva zelena X v kadru + nova Z1 -> Z1 se odloci normalno (X se ne steje); dve neodlocheni kodi -> »One ticket at a time«, zelena ugasne.
+    func testT14_ZelenaVKadruNiOvira_DveNeodlocheniStaNamig() {
+        let p = SkenPrisotnost()
+        zelena(p, "X", ob: 0)
+        _ = p.okvir(["X"], zdaj: t(0.2))
+        XCTAssertTrue(jeSkeniraj(p.okvir(["X", "Z1"], zdaj: t(0.4)), "Z1"), "nova koda ob spuscenih se odloci")
+        p.zelena("Z1", zdaj: t(0.5), imetnik: "bojan", serial: "z1", dogodekId: 42)
+        // Dve neodlocheni kodi (+ zelena X v kadru): namig, zelena ugasne takoj.
+        XCTAssertEqual(p.okvir(["X", "Z2", "Z3"], zdaj: t(0.7)), .namig)
+        let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN")
+        XCTAssertTrue(p.karticaPotekla(k, koda: "Z1", odlocenoOb: t(0.5), zdaj: t(0.7)), "zelena takoj ugasne")
+        XCTAssertNil(p.zapisi["Z2"])
+        // Namig izgine, ko ni vec kod.
+        let namig = SkenPrikaz.enaVstopnicaNaenkrat()
+        XCTAssertFalse(p.karticaPotekla(namig, koda: nil, odlocenoOb: t(0.7), zdaj: t(1.0)))
+        XCTAssertTrue(p.karticaPotekla(namig, koda: nil, odlocenoOb: t(0.7), zdaj: t(1.6)))
+    }
+
+    /// Prisotna rdeca koda ustavi odlocanje drugih kod.
+    func testPrisotnaRdecaUstaviDrugeKode() {
+        let p = SkenPrisotnost()
+        _ = p.okvir(["Z"], zdaj: t(0))
+        p.rdecaOdlocitev("Z", zdaj: t(0), prikaz: SkenPrikaz(barva: .rdece, naslov: "REFUNDED"))
+        // 3 s kasneje (blokade ni vec) je Z se v kadru in pride nova koda Y: namig, brez odlocitve o Y.
+        for i in 1...30 { _ = p.okvir(["Z"], zdaj: t(Double(i) / 10)) }
+        XCTAssertEqual(p.okvir(["Z", "Y"], zdaj: t(3.1)), .namig)
+        XCTAssertNil(p.zapisi["Y"])
+    }
+
+    /// T15: zakonit gost drzi X 6 s brez vrzeli -> zelena 2,5 s, nato rumena »still in frame«, nikoli rdeca.
+    func testT15_ZakonitGostBrezVrzeliNikoliRdeca() {
+        let p = SkenPrisotnost()
+        zelena(p, "X", ob: 0)
+        var rdecih = 0, rumenih = 0
+        for i in 1...60 {
+            let u = p.okvir(["X"], zdaj: t(Double(i) / 10))
+            if let r = pokazano(u) { if r.prikaz.barva == .rdece { rdecih += 1 } else { rumenih += 1 } }
+            XCTAssertFalse(jeSkeniraj(u, "X"))
+        }
+        XCTAssertEqual(rdecih, 0)
+        XCTAssertEqual(rumenih, 1)
+    }
+
+    /// A v3 #7: »SAME TICKET TWICE« kode ne zapise v spomin kot rdeco; ko je koda sama v kadru, gre v motor normalno (po 2 s zascite). Kartica se
+    /// sprozi enkrat, ne vsak okvir.
+    func testTwiceNeZapisePrazneRdece() {
+        let p = SkenPrisotnost()
+        var kartic = 0
+        for i in 0..<20 {
+            let u = p.okvir(["X", "X"], zdaj: t(Double(i) / 10))
+            if let r = pokazano(u) {
+                kartic += 1
+                XCTAssertEqual(r.prikaz.naslov, "SAME TICKET TWICE")
+                XCTAssertEqual(r.zavrnitev?.razlog, "same_twice")
+            }
+        }
+        XCTAssertEqual(kartic, 1, "kartica TWICE se sprozi enkrat")
+        XCTAssertNil(p.zapisi["X"], "koda ni zapisana kot rdeca")
+        // Ena kopija: po zasciti (2 s od odlocitve ob 0 s) gre koda v motor.
+        XCTAssertTrue(jeSkeniraj(p.okvir(["X"], zdaj: t(5.0)), "X"))
+    }
+
+    /// A v3 #3: vrstica pri stevcih po zeleni.
+    func testZadnjiLetInVrstica() {
+        XCTAssertEqual(SkenPrikaz.zadnjiLetIn(imetnik: "ana", vip: "VIP · T1", ob: t(0), zdaj: t(12)),
+                       "Last let in: ana · VIP · T1 · \(SkenPrikaz.casSekunde(t(0))) (12 s ago)")
+        XCTAssertEqual(SkenPrikaz.zadnjiLetIn(imetnik: nil, vip: nil, ob: t(0), zdaj: t(700)),
+                       "Last let in: \(SkenPrikaz.casSekunde(t(0)))")
+    }
+
+    /// A v3 #8: kartica, ki v 6 s sledi rdeci, ima vrstico »Previous scan: REFUSED (razlog) N s ago«.
+    func testPrejsnjiSkenPo6s() {
+        XCTAssertEqual(SkenPrikaz.prejsnjiSken(razlog: "REFUNDED", ob: t(0), zdaj: t(3)), "Previous scan: REFUSED (REFUNDED) 3 s ago")
+        XCTAssertNil(SkenPrikaz.prejsnjiSken(razlog: "REFUNDED", ob: t(0), zdaj: t(6)))
     }
 
     func testPocisti() {

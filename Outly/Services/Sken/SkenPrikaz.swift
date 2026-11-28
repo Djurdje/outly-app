@@ -21,6 +21,10 @@ struct SkenPrikaz: Equatable {
     var serial: String? = nil
     var dogodekId: Int? = nil
     var imetnik: String? = nil
+    /// Navadna kartica (odlocitev) ali obvestilo brez odlocitve (A v3): »SAME TICKET STILL IN FRAME« in »One ticket at a time« ne stejeta,
+    /// nimata haptike in ne gresta v motor.
+    enum Vrsta: Equatable { case navadna, vKadru, enaVstopnica }
+    var vrsta: Vrsta = .navadna
 
     /// »Guest list · @host« (brez gostitelja samo »Guest list«); nil, ce vstopnica ni z guest liste.
     static func guestListOznaka(isGuestList: Bool, host: String?) -> String? {
@@ -61,6 +65,39 @@ struct SkenPrikaz: Equatable {
         return SkenPrikaz(barva: .rdece, naslov: String(localized: "SAME TICKET AGAIN"), podnaslov: deli.joined(separator: " · "))
     }
 
+    /// RUMENA kartica (obvestilo, ne odlocitev): zelena je potekla, koda istega gosta pa je se v kadru (npr. zamenjava telefona brez vrzeli).
+    /// Ne steje, brez haptike, brez motorja; izgine, ko je koda odsotna.
+    static func istaVstopnicaSeVKadru(spusceno: Date, imetnik: String?, zdaj: Date) -> SkenPrikaz {
+        var p = istaVstopnicaZnova(spusceno: spusceno, imetnik: imetnik, zdaj: zdaj)
+        p.barva = .rumeno
+        p.naslov = String(localized: "SAME TICKET STILL IN FRAME")
+        p.vrsta = .vKadru
+        return p
+    }
+
+    /// RUMENA kartica na mestu rezultata, dokler je v kadru vec kod, ki jih ne moremo odlociti naenkrat.
+    static func enaVstopnicaNaenkrat() -> SkenPrikaz {
+        SkenPrikaz(barva: .rumeno, naslov: String(localized: "One ticket at a time"),
+                   podnaslov: String(localized: "Show one QR code at a time."), vrsta: .enaVstopnica)
+    }
+
+    /// Vrstica pri stevcih po zeleni odlocitvi (brez besede sodbe, brez velikih crk): »Last let in: imetnik · VIP/miza · HH:MM:SS (N s ago)«.
+    static func zadnjiLetIn(imetnik: String?, vip: String?, ob: Date, zdaj: Date) -> String {
+        var deli: [String] = []
+        if let imetnik, !imetnik.isEmpty { deli.append(imetnik) }
+        if let vip, !vip.isEmpty { deli.append(vip) }
+        deli.append(casSekunde(ob))
+        let osnova = deli.joined(separator: " · ")
+        if let staro = staroPred(ob, zdaj: zdaj) { return String(localized: "Last let in: \(osnova) (\(staro))") }
+        return String(localized: "Last let in: \(osnova)")
+    }
+
+    /// Kartica, ki v 6 s sledi rdeci, ima vrstico »Previous scan: REFUSED (razlog) N s ago«; po 6 s nil.
+    static func prejsnjiSken(razlog naslov: String, ob: Date, zdaj: Date) -> String? {
+        guard zdaj.timeIntervalSince(ob) < trajanjeRdeceInRumeno, let staro = staroPred(ob, zdaj: zdaj) else { return nil }
+        return String(localized: "Previous scan: REFUSED (\(naslov)) \(staro)")
+    }
+
     /// Rdeca kartica: ista koda dvakrat v istem okvirju (zaslon na zaslonu).
     static func istaVstopnicaDvakrat() -> SkenPrikaz {
         SkenPrikaz(barva: .rdece, naslov: String(localized: "SAME TICKET TWICE"),
@@ -78,17 +115,18 @@ struct SkenPrikaz: Equatable {
     /// Za zvok/haptiko.
     var uspesen: Bool { barva == .zeleno }
 
-    /// Casi kartice (gumba »Next« ni vec, backend issue #444 A3v2). nil = ostane, dokler vratar ne odloci: rumeno z »Let in« je njegova
-    /// odlocitev (A4: »Let in« ali »Skip«). Zeleno: NAJPOZNEJE 4 s (z VIP ali guest list oznako 6 s) po odlocitvi; prej se skrije, ko je
-    /// koda odsotna (SkenPrisotnost.karticaPotekla). Rdece in rumeno: NAJMANJ 6 s in dokler je koda prisotna.
-    static let trajanjeZeleno: TimeInterval = 4
-    static let trajanjeZelenoZOznako: TimeInterval = 6
+    /// Casi kartice (gumba »Next« ni vec, backend issue #444 A v3). nil = ostane, dokler vratar ne odloci: rumeno z »Let in« je njegova
+    /// odlocitev (A4: »Let in« ali »Skip«). Zeleno je STROGO kratka: najpozneje 2,5 s po odlocitvi (tudi z VIP ali guest list), prej ob prvi
+    /// vrzeli kode (SkenPrisotnost.karticaPotekla); njene podatke ima potem vrstica »Last let in« pri stevcih. Rdece: NAJMANJ 6 s in dokler je
+    /// koda prisotna. Obvestili (`vrsta` != navadna) potekata po prisotnosti kode oziroma namiga.
+    static let trajanjeZeleno: TimeInterval = 2.5
     static let trajanjeRdeceInRumeno: TimeInterval = 6
 
     var trajanjeKartice: TimeInterval? {
         if ponudiVstop { return nil }
+        if vrsta != .navadna { return Self.trajanjeRdeceInRumeno }
         switch barva {
-        case .zeleno: return (vip != nil || guestList != nil) ? Self.trajanjeZelenoZOznako : Self.trajanjeZeleno
+        case .zeleno: return Self.trajanjeZeleno
         case .rdece, .rumeno: return Self.trajanjeRdeceInRumeno
         }
     }

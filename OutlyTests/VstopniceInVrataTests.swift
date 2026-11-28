@@ -113,13 +113,13 @@ final class VstopniceShrambaTests: XCTestCase {
     }
 }
 
-/// A3v2/A4 (backend issue #444): najdaljsi cas (zelena) oziroma najkrajsi cas (rdeca, rumena) kartice; A4 ostane do odlocitve vratarja.
+/// A3v2/A4 (backend issue #444): najdaljsi cas (zelena, 2,5 s) oziroma najkrajsi cas (rdeca, rumena) kartice; A4 ostane do odlocitve vratarja.
 @MainActor
 final class SkenKarticaTrajanjeTests: XCTestCase {
-    func testZelena4sZOznako6s() {
-        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN").trajanjeKartice, 4)
-        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", vip: "VIP · T1").trajanjeKartice, 6)
-        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", guestList: "Guest list").trajanjeKartice, 6)
+    func testZelenaNajvec2_5sTudiZOznako() {
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN").trajanjeKartice, 2.5)
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", vip: "VIP · T1").trajanjeKartice, 2.5)
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", guestList: "Guest list").trajanjeKartice, 2.5)
     }
 
     func testRdecaInRumenaBrezOdlocitve6s() {

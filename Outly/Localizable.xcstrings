@@ -18877,17 +18877,6 @@
         }
       }
     },
-    "Previous: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prejšnji: %@"
-          }
-        }
-      }
-    },
     "Day": {
       "extractionState": "manual",
       "localizations": {
@@ -19005,6 +18994,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nalaganje"
+          }
+        }
+      }
+    },
+    "SAME TICKET STILL IN FRAME": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISTA VSTOPNICA ŠE V KADRU"
+          }
+        }
+      }
+    },
+    "Show one QR code at a time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaži eno kodo QR naenkrat."
+          }
+        }
+      }
+    },
+    "Last let in: %@ (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zadnji spuščen: %@ (%@)"
+          }
+        }
+      }
+    },
+    "Last let in: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zadnji spuščen: %@"
+          }
+        }
+      }
+    },
+    "Previous scan: REFUSED (%@) %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prejšnji sken: ZAVRNJEN (%@) %@"
           }
         }
       }

@@ -32,10 +32,13 @@ struct QRScannerView: View {
     @State private var kartica: Kartica?
     /// Casovnik, ki kartico skrije sam (A3v2); nova odlocitev ali dotik ga preklice.
     @State private var skritje: Task<Void, Never>?
-    /// Siva vrstica »Previous: …« po skriti zeleni kartici, do naslednje odlocitve.
-    @State private var prejsnja: String?
-    /// Namig »One ticket at a time« (vec razlicnih kod v okvirju).
-    @State private var namigVidno = false
+    /// Zadnji spuscen gost (A v3): vrstica »Last let in: …« pri stevcih, do naslednjega spuscenega gosta (ne glede na to, ali je kartica ze skrita).
+    @State private var zadnjiLetIn: ZadnjiLetIn?
+    /// Zadnja rdeca odlocitev: kartica, ki ji v 6 s sledi, ima vrstico »Previous scan: REFUSED (razlog) N s ago«.
+    @State private var zadnjaRdeca: ZadnjaRdeca?
+
+    struct ZadnjiLetIn { let imetnik: String?; let vip: String?; let ob: Date }
+    struct ZadnjaRdeca { let naslov: String; let ob: Date }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Kartica rezultata s kodo (za prisotnost) in casom odlocitve (ura s sekundami, SkenPrisotnost.karticaPotekla).
@@ -44,6 +47,8 @@ struct QRScannerView: View {
         let prikaz: SkenPrikaz
         let koda: String?
         let ob: Date
+        /// »Previous scan: REFUSED (…) N s ago«, ce je kartica sledila rdeci v 6 s.
+        var prejsnjiSken: String? = nil
     }
     /// Ena koda naenkrat (ni prikazano; »Checking…« kaze seja samo ob spletnem preverjanju).
     @State private var obdelava = false
@@ -144,7 +149,8 @@ struct QRScannerView: View {
             // Okno zadnjega dogodka se je zaprlo: skener izgine, zato ne ostane odprt rezultat, zadrzek ali prizgana svetilka.
             if prazen {
                 zapriKartico()
-                prejsnja = nil
+                zadnjiLetIn = nil
+                zadnjaRdeca = nil
                 prisotnost.pocisti()
                 svetilka = false
             }
@@ -158,6 +164,8 @@ struct QRScannerView: View {
                 seja.takojOsvezi()
                 UIApplication.shared.isIdleTimerDisabled = true
                 zagonKamere += 1
+            } else {
+                prekinitevKamere()   // ozadje / neaktivno: vse odlocene kode so odsotne, zelena ugasne
             }
         }
         .onDisappear {
@@ -262,7 +270,7 @@ struct QRScannerView: View {
     private var skener: some View {
         ZStack {
             if dovoljenje == .authorized {
-                KameraQR(svetilka: svetilka, zagon: zagonKamere) { kode in obravnavaj(kode) }
+                KameraQR(svetilka: svetilka, zagon: zagonKamere, onPrekinitev: { prekinitevKamere() }) { kode in obravnavaj(kode) }
                     .ignoresSafeArea()
                 RoundedRectangle(cornerRadius: 22)
                     .stroke(Color.white.opacity(0.9), lineWidth: 3)
@@ -302,24 +310,13 @@ struct QRScannerView: View {
                         .id(k.id)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 } else if dovoljenje == .authorized {
-                    // Namig (en naenkrat): premor (list, dialog) > en listek naenkrat > privzeti namig; pod njim siva vrstica »Previous«.
-                    VStack(spacing: 6) {
-                        Text(LocalizedStringKey(namigBesedilo))
-                            .font(.subheadline)
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Color.black.opacity(0.55))
-                            .clipShape(Capsule())
-                        if let prejsnja {
-                            Text(verbatim: prejsnja)
-                                .font(.footnote)
-                                .foregroundColor(.white.opacity(0.65))
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 14).padding(.vertical, 6)
-                                .background(Color.black.opacity(0.45))
-                                .clipShape(Capsule())
-                        }
-                    }
+                    // Namig: premor (list, dialog) ali privzeti namig. (»One ticket at a time« je rumena kartica na mestu rezultata.)
+                    Text(LocalizedStringKey(namigBesedilo))
+                        .font(.subheadline)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Color.black.opacity(0.55))
+                        .clipShape(Capsule())
                 }
             }
             .padding(.horizontal, 16)
@@ -358,6 +355,13 @@ struct QRScannerView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("Shows the refused scans"))
+                }
+            }
+            if prikaziSeznam, let l = zadnjiLetIn {
+                // »Last let in: imetnik · VIP/miza · HH:MM:SS (N s ago)«: starost se osvezi vsako sekundo brez stanja zaslona.
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    Text(verbatim: SkenPrikaz.zadnjiLetIn(imetnik: l.imetnik, vip: l.vip, ob: l.ob, zdaj: ctx.date))
+                        .foregroundColor(.white.opacity(0.75))
                 }
             }
             if prikaziSeznam {
@@ -513,6 +517,13 @@ struct QRScannerView: View {
             }
 
             // Rumeno: aplikacija gosta ne spusti sama. Vratar odloci; sken gre v vrsto in ga streznik preveri naknadno.
+            if let prejsnji = k.prejsnjiSken {
+                Text(verbatim: prejsnji)
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.65))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             // Kartica ostane do »Let in« ali »Skip«; dokler je odprta, se druge kode ne obdelujejo (A4).
             if p.ponudiVstop {
                 HStack(spacing: 10) {
@@ -558,16 +569,21 @@ struct QRScannerView: View {
     private var pauzirano: Bool { zaPotrditev != nil || pokaziKonflikte || pokaziZavrnjene }
 
     private var namigBesedilo: String {
-        pauzirano ? "Scanning paused" : (namigVidno ? "One ticket at a time" : "Point the camera at the ticket's QR code")
+        pauzirano ? "Scanning paused" : "Point the camera at the ticket's QR code"
     }
 
     /// Pokaze rezultat. Kartica zamenja prejsnjo (kratka animacija, samo opacity/scale; brez nje ob »Reduce Motion«). Casovnik jo skrije
-    /// po pravilih SkenPrisotnost.karticaPotekla (zelena: ko je koda odsotna, najpozneje 4/6 s; rdeca: >= 6 s in dokler je prisotna).
+    /// po pravilih SkenPrisotnost.karticaPotekla (zelena: najpozneje 2,5 s, prej ob vrzeli kode; rdeca: >= 6 s in dokler je prisotna).
     private func pokazi(_ p: SkenPrikaz, koda: String?) {
         skritje?.cancel()
         skritje = nil
-        let k = Kartica(prikaz: p, koda: koda, ob: Date())
-        prejsnja = nil
+        let zdaj = Date()
+        var k = Kartica(prikaz: p, koda: koda, ob: zdaj)
+        k.prejsnjiSken = zadnjaRdeca.flatMap { SkenPrikaz.prejsnjiSken(razlog: $0.naslov, ob: $0.ob, zdaj: zdaj) }
+        if p.vrsta == .navadna {
+            if p.barva == .rdece { zadnjaRdeca = ZadnjaRdeca(naslov: p.naslov, ob: zdaj) }
+            if p.barva == .zeleno { zadnjiLetIn = ZadnjiLetIn(imetnik: p.imetnik, vip: p.vip, ob: zdaj) }
+        }
         if reduceMotion { kartica = k } else { withAnimation(.easeOut(duration: 0.18)) { kartica = k } }
         guard p.trajanjeKartice != nil else { return }
         let id = k.id
@@ -576,7 +592,6 @@ struct QRScannerView: View {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled, let t = kartica, t.id == id else { return }
                 if prisotnost.karticaPotekla(t.prikaz, koda: t.koda, odlocenoOb: t.ob, zdaj: Date()) {
-                    if t.prikaz.barva == .zeleno { prejsnja = opisPrejsnje(t) }
                     if reduceMotion { kartica = nil } else { withAnimation(.easeOut(duration: 0.18)) { kartica = nil } }
                     return
                 }
@@ -584,14 +599,10 @@ struct QRScannerView: View {
         }
     }
 
-    /// »Previous: WELCOME IN · imetnik · VIP · HH:MM:SS« (siva vrstica po skriti zeleni kartici).
-    private func opisPrejsnje(_ k: Kartica) -> String {
-        let p = k.prikaz
-        var deli = [p.naslov]
-        if let i = p.imetnik ?? (p.podnaslov.isEmpty ? nil : p.podnaslov) { deli.append(i) }
-        if let v = p.vip { deli.append(v) }
-        deli.append(SkenPrikaz.casSekunde(k.ob))
-        return String(localized: "Previous: \(deli.joined(separator: " · "))")
+    /// Seja kamere prekinjena / ozadje (A v3 #6): vse odlocene kode so odsotne; zelena in obvestili ugasnejo (rdeca in odlocitev vratarja ostaneta).
+    private func prekinitevKamere() {
+        prisotnost.prekinitev()
+        if let k = kartica, k.prikaz.barva == .zeleno || k.prikaz.vrsta != .navadna { zapriKartico() }
     }
 
     private func zapriKartico() {
@@ -612,13 +623,17 @@ struct QRScannerView: View {
         case .nic:
             return
         case .namig:
-            pokaziNamig()
+            // Zelena takoj ugasne; rumena »One ticket at a time« na mestu kartice. Prisotna rdeca in odlocitev vratarja ostaneta.
+            guard kartica?.prikaz.vrsta != .enaVstopnica, kartica?.prikaz.barva != .rdece, kartica?.prikaz.ponudiVstop != true else { return }
+            pokazi(SkenPrikaz.enaVstopnicaNaenkrat(), koda: nil)
         case let .pokazi(k, p, zavrnitev):
             if let z = zavrnitev {
                 seja.zabeleziPonovitev(razlog: z.razlog, serial: z.serial, dogodekId: z.dogodekId, imetnik: z.imetnik, kdaj: z.kdaj)
             }
+            // Obvestilo (SAME TICKET STILL IN FRAME) ne nadomesti rdece kartice ali odlocitve vratarja, nima haptike in ne steje.
+            if p.vrsta != .navadna, kartica?.prikaz.barva == .rdece || kartica?.prikaz.ponudiVstop == true { return }
             pokazi(p, koda: k)
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            if p.vrsta == .navadna { UINotificationFeedbackGenerator().notificationOccurred(.error) }
             napovejRezultat(p)
         case let .skeniraj(k):
             obdelava = true
@@ -640,16 +655,6 @@ struct QRScannerView: View {
                 }
                 napovejRezultat(p)
             }
-        }
-    }
-
-    /// Namig »One ticket at a time«: zaslon se spremeni samo ob vklopu in izklopu (ne ob vsakem okvirju).
-    private func pokaziNamig() {
-        guard !namigVidno else { return }
-        namigVidno = true
-        Task { @MainActor in
-            while prisotnost.namigVeljaDo(Date()) { try? await Task.sleep(for: .milliseconds(200)) }
-            namigVidno = false
         }
     }
 
@@ -675,11 +680,13 @@ struct KameraQR: UIViewControllerRepresentable {
     var svetilka: Bool = false
     var zagon: Int = 0
     /// Vse kode QR v enem okvirju (ista koda dvakrat = dva elementa).
+    var onPrekinitev: @MainActor () -> Void = {}
     let onKode: @MainActor ([String]) -> Void
 
     func makeUIViewController(context: Context) -> KameraQRController {
         let c = KameraQRController()
         c.onKode = onKode
+        c.onPrekinitev = onPrekinitev
         c.zadnjiZagon = zagon
         c.nastaviSvetilko(svetilka)
         return c
@@ -687,6 +694,7 @@ struct KameraQR: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: KameraQRController, context: Context) {
         uiViewController.onKode = onKode
+        uiViewController.onPrekinitev = onPrekinitev
         uiViewController.nastaviSvetilko(svetilka)
         if uiViewController.zadnjiZagon != zagon {
             uiViewController.zadnjiZagon = zagon
@@ -697,6 +705,8 @@ struct KameraQR: UIViewControllerRepresentable {
 
 final class KameraQRController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     var onKode: (@MainActor ([String]) -> Void)?
+    /// Seja kamere je bila prekinjena ali je padla (A v3 #6): vse odlocene kode so odsotne.
+    var onPrekinitev: (@MainActor () -> Void)?
     var zadnjiZagon = 0
     private let session = AVCaptureSession()
     private var preview: AVCaptureVideoPreviewLayer?
@@ -792,14 +802,21 @@ final class KameraQRController: UIViewController, AVCaptureMetadataOutputObjects
     private func opazuj() {
         guard opazovalci.isEmpty else { return }
         let nc = NotificationCenter.default
+        opazovalci.append(nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.onPrekinitev?() }
+        })
         opazovalci.append(nc.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: .main) { [weak self] _ in
             Task { @MainActor in
+                self?.onPrekinitev?()
                 self?.napakeZapored = 0
                 self?.zazeni()
             }
         })
         opazovalci.append(nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.poNapaki() }
+            Task { @MainActor in
+                self?.onPrekinitev?()
+                self?.poNapaki()
+            }
         })
         opazovalci.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.poNapaki() }
