@@ -33,6 +33,7 @@ final class APIModelsDecodingTests: XCTestCase {
             "ticket_url": null,
             "capacity": 200,
             "sold_count": 150,
+            "interested_count": 37,
             "availability": "few_left"
         }
         """
@@ -47,6 +48,7 @@ final class APIModelsDecodingTests: XCTestCase {
         XCTAssertNil(e.ticketUrl)
         XCTAssertEqual(e.capacity, 200)
         XCTAssertEqual(e.soldCount, 150)
+        XCTAssertEqual(e.interestedCount, 37)
         XCTAssertEqual(e.availability, "few_left")
     }
 
@@ -76,6 +78,7 @@ final class APIModelsDecodingTests: XCTestCase {
         XCTAssertNil(e.ticketUrl)
         XCTAssertNil(e.capacity)
         XCTAssertEqual(e.soldCount, 0)
+        XCTAssertEqual(e.interestedCount, 0)
         XCTAssertNil(e.availability)
     }
 
