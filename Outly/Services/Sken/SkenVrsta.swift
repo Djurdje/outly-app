@@ -471,6 +471,7 @@ extension SkenDisk {
     func pocistiKlub(_ klub: Int) {
         pocisti(klub: klub, obdrzi: [])
         izbrisi(Self.imeDogodkov(klub: klub))
+        izbrisi(Self.imeZavrnjenih(klub: klub))   // imena imetnikov v zavrnjenih skenih (#444 B)
     }
 
     /// Pobrise vse razen vrste neposlanih vnosov (`vrsta/`), ki jo ob odjavi obdrzimo.

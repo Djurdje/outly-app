@@ -34,6 +34,7 @@ struct QRScannerView: View {
     @State private var obdelava = false
     @State private var dovoljenje: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
     @State private var pokaziKonflikte = false
+    @State private var pokaziZavrnjene = false
     /// Koda v1, ki jo vratar zeli spustiti sam: najprej potrdi (P4), sele nato gre v vrsto.
     @State private var zaPotrditev: String?
     /// Koda, ki je ze dobila odlocitev, se ne prebere znova, dokler je gost v kadru in 3 s po zadnjem pojavu.
@@ -90,6 +91,9 @@ struct QRScannerView: View {
         }
         .sheet(isPresented: $pokaziKonflikte) {
             SkenKonfliktiView(seja: seja)
+        }
+        .sheet(isPresented: $pokaziZavrnjene) {
+            SkenZavrnjeniView(seja: seja)
         }
         .confirmationDialog("Let this guest in?", isPresented: Binding(get: { zaPotrditev != nil }, set: { if !$0 { zaPotrditev = nil } }),
                             titleVisibility: .visible) {
@@ -308,7 +312,13 @@ struct QRScannerView: View {
                 Spacer()
                 if prikaziSeznam {
                     Text("\(seja.sprejeti) in").foregroundColor(.green)
-                    Text("\(seja.zavrnjeni) refused").foregroundColor(.red)
+                    // Dotik rdece stevilke odpre seznam zavrnjenih (B3); zelena stevilka ni gumb. Tarca 44 pt brez spremembe videza.
+                    Button { pokaziZavrnjene = true } label: {
+                        Text("\(seja.zavrnjeni) refused").foregroundColor(.red)
+                            .contentShape(Rectangle().inset(by: -14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("Shows the refused scans"))
                 }
             }
             if prikaziSeznam {

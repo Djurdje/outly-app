@@ -18524,6 +18524,61 @@
           }
         }
       }
+    },
+    "Refused scans": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zavrnjeni skeni"
+          }
+        }
+      }
+    },
+    "No refused scans": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ni zavrnjenih skenov"
+          }
+        }
+      }
+    },
+    "Only refused scans from this phone are listed. They are removed after the event.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikazani so samo zavrnjeni skeni s tega telefona. Po dogodku se pobrišejo."
+          }
+        }
+      }
+    },
+    "First scanned at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prvič skenirano ob %@"
+          }
+        }
+      }
+    },
+    "Shows the refused scans": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaže zavrnjene skene"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
