@@ -3582,7 +3582,8 @@ final class SkenStevciTests: XCTestCase {
         XCTAssertFalse(surovo.isEmpty, "zapis NO ACCESS mora obstajati")
         XCTAssertFalse(surovo.contains("ana-skrivna"))
         XCTAssertFalse(surovo.contains(s1))
-        XCTAssertEqual(seja.zavrnjeni, 1)
+        // Po odvzemu dostopa ni aktivnih dogodkov (seznami so pobrisani), zato se zapis brez dogodka ne steje v rdeci stevilki.
+        XCTAssertTrue(seja.aktivni.isEmpty)
     }
 
     /// SAME TICKET AGAIN / TWICE: steje kot refused, NE poveca »in«, brez motorja (backend issue #444 A v2, T1).
