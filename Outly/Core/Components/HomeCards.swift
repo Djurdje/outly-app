@@ -70,7 +70,7 @@ struct HitCard: View {
                             .lineLimit(1)
                     }
                     if event.interestedCount > 0 {
-                        Text("\(event.interestedCount) going")
+                        Text("\(event.interestedCount) interested")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 8).padding(.vertical, 3)
