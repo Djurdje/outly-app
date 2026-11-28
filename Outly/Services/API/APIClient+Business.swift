@@ -31,6 +31,7 @@ extension APIClient {
 extension APIClient {
     /// GET /business/events/:id/analytics — samo agregati (owner, manager). Na starem backendu poti ni (404) in drugi vlogi dobijo 403:
     /// klicatelj napako obravnava kot »razdelka ni« (analiza je dodatek, seznam vstopnic ne sme zaradi nje odpovedati).
+    /// 503 `analytics_timeout` (Retry-After 30) in `analytics_busy` (Retry-After 5) ne podreta zaslona: klicatelj kaze sporocilo in »Try again«.
     func fetchEventAnalytics(eventId: Int, token: String) async throws -> EventAnalytics {
         let data = try await send(path: "business/events/\(eventId)/analytics", method: "GET", token: token)
         return try decode(EventAnalytics.self, from: data)
@@ -46,16 +47,15 @@ struct EventAnalytics: Decodable, Equatable {
         var capacity: Int?
         var checkedIn = 0
         var notArrived = 0
-        var refunded = 0
 
         enum CodingKeys: String, CodingKey {
-            case sold, capacity, refunded
+            case sold, capacity
             case checkedIn = "checked_in"
             case notArrived = "not_arrived"
         }
 
-        init(sold: Int = 0, capacity: Int? = nil, checkedIn: Int = 0, notArrived: Int = 0, refunded: Int = 0) {
-            self.sold = sold; self.capacity = capacity; self.checkedIn = checkedIn; self.notArrived = notArrived; self.refunded = refunded
+        init(sold: Int = 0, capacity: Int? = nil, checkedIn: Int = 0, notArrived: Int = 0) {
+            self.sold = sold; self.capacity = capacity; self.checkedIn = checkedIn; self.notArrived = notArrived
         }
 
         init(from decoder: Decoder) throws {
@@ -64,7 +64,25 @@ struct EventAnalytics: Decodable, Equatable {
             capacity = c.lenientIntOrNil(.capacity)
             checkedIn = c.lenientInt(.checkedIn)
             notArrived = c.lenientInt(.notArrived)
-            refunded = c.lenientInt(.refunded)
+        }
+    }
+
+    /// Vracila (backend #445): `orders` = prava narocila z vrnjenim zneskom, `cents` = vsota vracil, `tickets` = razveljavljene NEUPORABLJENE
+    /// vstopnice (zaslon `tickets` ne kaze). Blok je vedno prisoten (lahko same nicle).
+    struct Refunds: Decodable, Equatable {
+        var orders = 0
+        var tickets = 0
+        var cents = 0
+
+        enum CodingKeys: String, CodingKey { case orders, tickets, cents }
+
+        init(orders: Int = 0, tickets: Int = 0, cents: Int = 0) { self.orders = orders; self.tickets = tickets; self.cents = cents }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            orders = c.lenientInt(.orders)
+            tickets = c.lenientInt(.tickets)
+            cents = c.lenientInt(.cents)
         }
     }
 
@@ -313,6 +331,9 @@ struct EventAnalytics: Decodable, Equatable {
     var generatedAt = ""
     /// Razdelki, ki jih backend lahko izpusti (ne more jih zanesljivo izracunati): nil = tistega dela ni.
     var tickets: Tickets?
+    /// Vsi vstopi pravih narocil (tudi mize in guest lista); nil = polja ni (kartica »In« pade nazaj na `tickets.checkedIn`).
+    var entriesTotal: Int?
+    var refunds: Refunds?
     var revenue: Revenue?
     var orders: Orders?
     var salesByDay: [SalesDay] = []
@@ -326,8 +347,10 @@ struct EventAnalytics: Decodable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case tickets, revenue, orders, vip, interest, promo
+        case refunds
         case eventId = "event_id"
         case generatedAt = "generated_at"
+        case entriesTotal = "entries_total"
         case salesByDay = "sales_by_day"
         case entriesBySlot = "entries_by_slot"
         case peakEntry = "peak_entry"
@@ -342,6 +365,8 @@ struct EventAnalytics: Decodable, Equatable {
         eventId = c.lenientInt(.eventId)
         generatedAt = (try? c.decodeIfPresent(String.self, forKey: .generatedAt)) ?? ""
         tickets = (try? c.decodeIfPresent(Tickets.self, forKey: .tickets)) ?? nil
+        entriesTotal = c.lenientIntOrNil(.entriesTotal)
+        refunds = (try? c.decodeIfPresent(Refunds.self, forKey: .refunds)) ?? nil
         revenue = (try? c.decodeIfPresent(Revenue.self, forKey: .revenue)) ?? nil
         orders = (try? c.decodeIfPresent(Orders.self, forKey: .orders)) ?? nil
         salesByDay = (try? c.decodeIfPresent([SalesDay].self, forKey: .salesByDay)) ?? []

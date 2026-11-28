@@ -363,7 +363,7 @@ struct MyClubDetailView: View {
                             .buttonStyle(.plain)
 
                             NavigationLink {
-                                BusinessDashboardView(clubId: clubId, clubName: club?.name ?? (ime.isEmpty ? nil : ime), clubLogoUrl: (club?.logoUrl ?? "").isEmpty ? logoUrl : (club?.logoUrl ?? ""))
+                                BusinessDashboardView(clubId: clubId, clubName: club?.name ?? (ime.isEmpty ? nil : ime), clubLogoUrl: (club?.logoUrl ?? "").isEmpty ? logoUrl : (club?.logoUrl ?? ""), smeUrejati: canManage)
                             } label: {
                                 OutlyMenuRowButton(icon: "chart.bar", title: "Dashboard")
                             }

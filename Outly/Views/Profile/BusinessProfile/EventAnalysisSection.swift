@@ -8,8 +8,6 @@ import Charts
 struct EventAnalysisSection: View {
     let analiza: EventAnalytics
 
-    private var kapaciteta: Int? { analiza.tickets?.capacity }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Event analysis")
@@ -43,8 +41,17 @@ struct EventAnalysisSection: View {
             let vrednost = t.capacity.map { "\(t.sold)/\($0)" } ?? "\(t.sold)"
             let zasedenost = EventAnalytics.odstotek(t.sold, od: t.capacity).map { "\($0) %" }
             s.append(Stevilka(id: "sold", oznaka: "Sold", vrednost: vrednost, podnapis: zasedenost))
-            let prihod = EventAnalytics.odstotek(t.checkedIn, od: t.sold).map { "\($0) %" }
-            s.append(Stevilka(id: "in", oznaka: "Checked in", vrednost: "\(t.checkedIn)", podnapis: prihod))
+        }
+        // »In« = VSI vstopi pravih narocil (tudi mize in guest lista); brez polja `entries_total` samo vstopnice (checked_in). Podvrstica:
+        // imetniki vstopnic, ki so prisli (% iz `tickets`, NE iz vsote slotov, ki zajema tudi mize in guest listo).
+        if analiza.entriesTotal != nil || analiza.tickets != nil {
+            let vstopi = analiza.entriesTotal ?? analiza.tickets?.checkedIn ?? 0
+            var podnapis: String?
+            if let t = analiza.tickets {
+                podnapis = String(localized: "Ticket holders: \(t.checkedIn) of \(t.sold)")
+                if let p = EventAnalytics.odstotek(t.checkedIn, od: t.sold) { podnapis = (podnapis ?? "") + " · \(p) %" }
+            }
+            s.append(Stevilka(id: "in", oznaka: "In", vrednost: "\(vstopi)", podnapis: podnapis))
         }
         if let r = analiza.revenue {
             s.append(Stevilka(id: "gross", oznaka: "Gross", vrednost: Denar.evri(r.grossCents), podnapis: nil))
@@ -72,6 +79,8 @@ struct EventAnalysisSection: View {
                         Text(verbatim: x.podnapis ?? " ")
                             .font(.caption)
                             .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -111,7 +120,7 @@ struct EventAnalysisSection: View {
                         AxisValueLabel {
                             if let d = value.as(Date.self) {
                                 Text(verbatim: Self.oznakaDneva(d))
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                     .foregroundColor(.white.opacity(0.6))
                             }
                         }
@@ -122,7 +131,7 @@ struct EventAnalysisSection: View {
                         AxisValueLabel {
                             if let v = value.as(Double.self) {
                                 Text(verbatim: v == 0 ? "0 €" : "\(Int(v)) €")
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                     .foregroundColor(.white.opacity(0.6))
                             }
                         }
@@ -169,7 +178,7 @@ struct EventAnalysisSection: View {
                         AxisValueLabel {
                             if let d = value.as(Date.self) {
                                 Text(verbatim: Self.oznakaUre(d))
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                     .foregroundColor(.white.opacity(0.6))
                             }
                         }
@@ -180,7 +189,7 @@ struct EventAnalysisSection: View {
                         AxisValueLabel {
                             if let v = value.as(Int.self) {
                                 Text(verbatim: "\(v)")
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                     .foregroundColor(.white.opacity(0.6))
                             }
                         }
@@ -242,12 +251,12 @@ struct EventAnalysisSection: View {
                 v.append(Vrstica(id: "guest", oznaka: "Guest checkout orders", vrednost: "\(o.guestCheckoutOrders)"))
             }
         }
-        if let t = analiza.tickets, t.refunded > 0 {
-            v.append(Vrstica(id: "refTickets", oznaka: "Refunded tickets", vrednost: "\(t.refunded)"))
+        // Vracila: samo ce je kaj vrnjeno (`refunds.tickets` se ne kaze).
+        if let f = analiza.refunds, f.orders > 0 || f.cents > 0 {
+            v.append(Vrstica(id: "refunds", oznaka: "Refunded orders", vrednost: "\(f.orders) · \(Denar.evri(f.cents))"))
         }
-        if let r = analiza.revenue {
-            if r.refundedCents > 0 { v.append(Vrstica(id: "refAmount", oznaka: "Refunded amount", vrednost: Denar.evri(r.refundedCents))) }
-            if r.feeCents > 0 { v.append(Vrstica(id: "fees", oznaka: "Fees", vrednost: Denar.evri(r.feeCents))) }
+        if let r = analiza.revenue, r.feeCents > 0 {
+            v.append(Vrstica(id: "fees", oznaka: "Fees", vrednost: Denar.evri(r.feeCents)))
         }
         if let p = analiza.promo, p.orders > 0 {
             v.append(Vrstica(id: "promoOrders", oznaka: "Promo code orders", vrednost: "\(p.orders)"))

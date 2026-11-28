@@ -31,8 +31,9 @@ struct SkenPrikaz: Equatable {
 
     /// »N s ago« / »N min ago« (brez ure), ce je dogodek mlajsi od 10 min; sicer nil.
     static func staroPred(_ d: Date, zdaj: Date) -> String? {
-        let s = Int(zdaj.timeIntervalSince(d).rounded(.down))
-        guard s >= 0, s < 600 else { return nil }
+        let razlika = zdaj.timeIntervalSince(d)
+        guard razlika.isFinite, razlika >= 0, razlika < 600 else { return nil }
+        let s = Int(razlika.rounded(.down))
         return s < 60 ? String(localized: "\(s) s ago") : String(localized: "\(s / 60) min ago")
     }
 
@@ -52,7 +53,8 @@ struct SkenPrikaz: Equatable {
     /// Rdeca kartica: ista vstopnica se je vrnila v kader, potem ko je bila spuscena (zelena ali rocni »Let in«): lahko je posnetek zaslona.
     /// »Let in N s ago · HH:MM:SS · imetnik«.
     static func istaVstopnicaZnova(spusceno: Date, imetnik: String?, zdaj: Date) -> SkenPrikaz {
-        let s = max(0, Int(zdaj.timeIntervalSince(spusceno).rounded(.down)))
+        let razlika = zdaj.timeIntervalSince(spusceno)
+        let s = razlika.isFinite ? Int(min(max(razlika, 0), 86_400).rounded(.down)) : 0
         let pred = s < 60 ? String(localized: "Let in \(s) s ago") : String(localized: "Let in \(s / 60) min ago")
         var deli = [pred, casSekunde(spusceno)]
         if let imetnik, !imetnik.isEmpty { deli.append(imetnik) }

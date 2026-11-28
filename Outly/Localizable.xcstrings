@@ -18657,28 +18657,6 @@
         }
       }
     },
-    "Refunded tickets": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vrnjene vstopnice"
-          }
-        }
-      }
-    },
-    "Refunded amount": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vrnjen znesek"
-          }
-        }
-      }
-    },
     "Fees": {
       "extractionState": "manual",
       "localizations": {
@@ -18939,6 +18917,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vstopi"
+          }
+        }
+      }
+    },
+    "Analysis": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analiza"
+          }
+        }
+      }
+    },
+    "Section": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Razdelek"
+          }
+        }
+      }
+    },
+    "Analysis is not available for this event.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analiza za ta dogodek ni na voljo."
+          }
+        }
+      }
+    },
+    "The analysis is busy. Try again in a few seconds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analiza je zasedena. Poskusi znova čez nekaj sekund."
+          }
+        }
+      }
+    },
+    "Ticket holders: %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imetniki vstopnic: %lld od %lld"
+          }
+        }
+      }
+    },
+    "In": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter"
+          }
+        }
+      }
+    },
+    "Refunded orders": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrnjena naročila"
+          }
+        }
+      }
+    },
+    "Loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nalaganje"
           }
         }
       }

@@ -15,7 +15,9 @@ final class EventAnalizaTests: XCTestCase {
     {
       "event_id": 35,
       "generated_at": "2026-11-28T12:00:00Z",
-      "tickets":   { "sold": 120, "capacity": 200, "checked_in": 95, "not_arrived": 25, "refunded": 3 },
+      "entries_total": 130,
+      "tickets":   { "sold": 120, "capacity": 200, "checked_in": 95, "not_arrived": 25 },
+      "refunds":   { "orders": 4, "tickets": 3, "cents": 2000 },
       "revenue":   { "gross_cents": 150000, "tickets_gross_cents": 120000, "tables_gross_cents": 30000,
                      "refunded_cents": 2000, "fee_cents": 15000, "net_cents": 133000 },
       "orders":    { "count": 80, "buyers": 75, "avg_tickets_per_order": 1.5, "guest_checkout_orders": 20 },
@@ -33,7 +35,9 @@ final class EventAnalizaTests: XCTestCase {
     func testPolniOdgovorIzPogodbe() throws {
         let a = try dekodiraj(polno)
         XCTAssertEqual(a.eventId, 35)
-        XCTAssertEqual(a.tickets, EventAnalytics.Tickets(sold: 120, capacity: 200, checkedIn: 95, notArrived: 25, refunded: 3))
+        XCTAssertEqual(a.tickets, EventAnalytics.Tickets(sold: 120, capacity: 200, checkedIn: 95, notArrived: 25))
+        XCTAssertEqual(a.entriesTotal, 130)
+        XCTAssertEqual(a.refunds, EventAnalytics.Refunds(orders: 4, tickets: 3, cents: 2000))
         XCTAssertEqual(a.revenue?.grossCents, 150000)
         XCTAssertEqual(a.revenue?.netCents, 133000)
         XCTAssertEqual(a.revenue?.feeCents, 15000)
@@ -66,6 +70,8 @@ final class EventAnalizaTests: XCTestCase {
         XCTAssertNil(a.guestList)
         XCTAssertNil(a.interest)
         XCTAssertNil(a.promo)
+        XCTAssertNil(a.entriesTotal)
+        XCTAssertNil(a.refunds)
         XCTAssertTrue(a.salesByDay.isEmpty)
         XCTAssertTrue(a.entriesByStaff.isEmpty)
     }
@@ -110,6 +116,15 @@ final class EventAnalizaTests: XCTestCase {
         let k = Calendar.current.dateComponents([.year, .month, .day, .hour], from: try XCTUnwrap(d))
         XCTAssertEqual([k.year, k.month, k.day, k.hour], [2026, 11, 20, 12])
         XCTAssertNil(EventAnalytics.SalesDay(day: "ni-datum").datum)
+    }
+
+    /// `entries_total` je lahko vecji od `tickets.checked_in` (mize, guest lista): ne zamenjata se, % se racuna iz `tickets`.
+    func testVstopiVsiInVracila() throws {
+        let a = try dekodiraj(#"{"entries_total":"41","tickets":{"sold":30,"checked_in":25,"not_arrived":5},"refunds":{"orders":0,"tickets":2,"cents":0}}"#)
+        XCTAssertEqual(a.entriesTotal, 41)
+        XCTAssertEqual(a.tickets?.checkedIn, 25)
+        XCTAssertEqual(EventAnalytics.odstotek(25, od: 30), 83)
+        XCTAssertEqual(a.refunds?.tickets, 2)
     }
 
     func testOdstotek() {
