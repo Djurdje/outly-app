@@ -33,6 +33,8 @@ struct APIEvent: Identifiable, Decodable {
     /// Zaloga (migracija 002; javno od septembra 2026). capacity nil = brez omejitve.
     let capacity: Int?
     let soldCount: Int
+    /// Stevilo oznak »I'm in« (backend `interested_count`). Star backend polja nima -> 0 (pravilo 2).
+    let interestedCount: Int
     /// Streznik: "available" | "few_left" | "sold_out" | "external"
     let availability: String?
 
@@ -118,6 +120,7 @@ struct APIEvent: Identifiable, Decodable {
         case ticketUrl = "ticket_url"
         case capacity
         case soldCount = "sold_count"
+        case interestedCount = "interested_count"
         case availability
         case lifecycle
         case recapVideoUrl = "recap_video_url"
@@ -167,6 +170,7 @@ struct APIEvent: Identifiable, Decodable {
         ticketUrl        = try c.decodeIfPresent(String.self, forKey: .ticketUrl)
         capacity         = try c.decodeIfPresent(Int.self, forKey: .capacity)
         soldCount        = try c.decodeIfPresent(Int.self, forKey: .soldCount) ?? 0
+        interestedCount  = max(0, (try? c.decodeIfPresent(Int.self, forKey: .interestedCount)) ?? 0)
         availability     = try c.decodeIfPresent(String.self, forKey: .availability)
         // Star backend teh polj nima (pravilo 2: novo polje vedno s privzeto vrednostjo).
         lifecycle        = (try? c.decodeIfPresent(String.self, forKey: .lifecycle)) ?? "upcoming"
