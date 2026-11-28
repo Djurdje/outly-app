@@ -476,18 +476,19 @@ final class SkenSeja: ObservableObject {
         let klub = klubId
         let disku = disk
         let naloga = Task { [weak self] in
-            let shranjen = await Task.detached { () -> (ScanList, SkenSeznamMeta)? in
+            // Indeks se zgradi TUDI izven glavne niti (20 000 vstopnic: slovar in mnozica uporabljenih), na glavni niti ostane samo dodelitev.
+            let shranjen = await Task.detached { () -> (Int, SkenIndeks, SkenSeznamMeta)? in
                 guard let podatki = disku.surovo(SkenDisk.imeSeznama(klub: klub, dogodek: id)),
                       let meta = disku.preberi(SkenSeznamMeta.self, SkenDisk.imeMeta(klub: klub, dogodek: id)),
                       let l = try? JSONDecoder().decode(ScanList.self, from: podatki) else { return nil }
-                return (l, meta)
+                return (l.eventId, SkenIndeks(l), meta)
             }.value
             guard let self else { return }
             // Samo svoj zapis: dogodek je med branjem lahko izstopil in znova vstopil (nov vstop ima svojo nalogo).
             if self.nalaganjaIzDiska[id]?.generacija == generacija { self.nalaganjaIzDiska.removeValue(forKey: id) }
             guard self.stanja[id]?.generacija == generacija else { return }
-            guard let (l, meta) = shranjen, l.eventId == id || l.eventId == 0, self.stanja[id]?.indeks == nil else { return }
-            self.stanja[id]?.indeks = SkenIndeks(l)
+            guard let (listEventId, indeks, meta) = shranjen, listEventId == id || listEventId == 0, self.stanja[id]?.indeks == nil else { return }
+            self.stanja[id]?.indeks = indeks
             self.stanja[id]?.seznamHash = meta.hash
             self.stanja[id]?.zadnjiPrenos = meta.prenesenoOb
             self.osveziPovzetek()
