@@ -16,10 +16,16 @@ import Accessibility
 /// Na vratih (varnostni pregled 5. 10. 2026): zaslon med odprtim skenerjem ne ugasne, svetilka za temne prostore, kamera se po
 /// prekinitvi (klic, Control Center, reset medijskih storitev, vrnitev v ospredje) zazene znova.
 ///
-/// Brez gumba »Next« (backend issue #444 A v2): kamera bere naprej, NOVA koda se obdela takoj in njena kartica zamenja prejsnjo (ena koda
-/// naenkrat). Pravila ponovnega pojava (prisotnost kode, vrnitev, vec kod v okvirju, 2 s zaščite po rdeci/rumeni) so v SkenPrisotnost
-/// (cista logika, testirana); ta zaslon samo kaze stanje. Zelena kartica se skrije, ko je koda odsotna (najpozneje 4 s, z VIP/guest list 6 s)
-/// in pusti sivo vrstico »Previous«; rdeca ostane >= 6 s in dokler je koda prisotna; rumeno z »Let in« ostane do »Let in« ali »Skip«.
+/// Brez gumba »Next« (backend issue #444 A v3 / v3.1): kamera bere naprej, NOVA koda se obdela takoj in njena kartica zamenja prejsnjo (ena koda
+/// naenkrat). Pravila ponovnega pojava so v SkenPrisotnost (cista logika, testirana); ta zaslon samo izvede ukrep in kaze stanje:
+///  - zelena kartica je STROGO kratka: najpozneje 2,5 s (tudi VIP/guest list), prej ob prvi vrzeli kode (>= 0,3 s), ne prej kot 1,5 s, ce koda
+///    odide; podatke gosta ima potem vrstica »Last let in: …« pri stevcih;
+///  - dokler je ista koda po zeleni se v kadru ali se vrne po vrzeli: RUMENA »SAME TICKET STILL IN FRAME« (ne steje, brez haptike);
+///    vrnitev po odsotnosti (>= 0,8 s) ali po prekinitvi kamere: RDECA »SAME TICKET AGAIN« (steje kot refused); ista koda dvakrat v okvirju:
+///    RDECA »SAME TICKET TWICE« (steje, kode ne zapise kot rdece); vec razlicnih kod: RUMENA »One ticket at a time«;
+///  - rdeca ostane >= 6 s in dokler je koda prisotna, 2 s po rdeci/rumeni se nobena nova koda ne odloci; kartica po rdeci ima vrstico
+///    »Previous scan: REFUSED (…)«; rumeno z »Let in« ostane do »Let in« ali »Skip« (»Let in« samo, dokler je koda v kadru), obvestila gredo
+///    med njo kot vrstice na kartici; med listom zavrnjenih, »Conflicts« in dialogom je odlocanje ustavljeno (»Scanning paused«).
 @MainActor
 struct QRScannerView: View {
     @EnvironmentObject private var session: SessionStore
@@ -37,7 +43,7 @@ struct QRScannerView: View {
     /// Zadnja rdeca odlocitev: kartica, ki ji v 6 s sledi, ima vrstico »Previous scan: REFUSED (razlog) N s ago«.
     @State private var zadnjaRdeca: ZadnjaRdeca?
 
-    struct ZadnjiLetIn { let imetnik: String?; let vip: String?; let ob: Date }
+    struct ZadnjiLetIn { let imetnik: String?; let vip: String?; let guestList: String?; let ob: Date }
     struct ZadnjaRdeca { let naslov: String; let ob: Date }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -49,6 +55,8 @@ struct QRScannerView: View {
         let ob: Date
         /// »Previous scan: REFUSED (…) N s ago«, ce je kartica sledila rdeci v 6 s.
         var prejsnjiSken: String? = nil
+        /// Obvestila, ki so prisla med to (rdeco ali »Let in«) kartico: »SAME TICKET STILL IN FRAME«, »TWICE«, vrnitve drugih kod.
+        var vrstice: [String] = []
     }
     /// Ena koda naenkrat (ni prikazano; »Checking…« kaze seja samo ob spletnem preverjanju).
     @State private var obdelava = false
@@ -119,7 +127,8 @@ struct QRScannerView: View {
         .confirmationDialog("Let this guest in?", isPresented: Binding(get: { zaPotrditev != nil }, set: { if !$0 { zaPotrditev = nil } }),
                             titleVisibility: .visible) {
             Button("Let in") {
-                if let qr = zaPotrditev {
+                // »Let in« deluje samo, dokler je koda v kadru (prisotnost se med dialogom osvezuje): ce je gost odsel, se ne zgodi nic.
+                if let qr = zaPotrditev, prisotnost.jePrisotna(qr, zdaj: Date()) {
                     let p = seja.spustiRocno(qr: qr)
                     // Rocni »Let in« je zelena odlocitev (vrnitev kode = SAME TICKET AGAIN); rdeca (ze skenirano ...) je rdeca.
                     let zdaj = Date()
@@ -129,7 +138,7 @@ struct QRScannerView: View {
                         prisotnost.rdecaOdlocitev(qr, zdaj: zdaj, prikaz: p)
                     }
                     pokazi(p, koda: qr)
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    haptika(p.barva)
                     napovejRezultat(p)
                 }
                 zaPotrditev = nil
@@ -164,8 +173,10 @@ struct QRScannerView: View {
                 seja.takojOsvezi()
                 UIApplication.shared.isIdleTimerDisabled = true
                 zagonKamere += 1
-            } else {
-                prekinitevKamere()   // ozadje / neaktivno: vse odlocene kode so odsotne, zelena ugasne
+            } else if faza == .background {
+                // Samo ozadje (kamera se ustavi). NE .inactive (Low Battery, Control Center, Face ID: kamera tece naprej, zelena bi sicer
+                // ugasnila brez razloga); prekinitve seje kamere javi KameraQRController.
+                prekinitevKamere()
             }
         }
         .onDisappear {
@@ -360,7 +371,7 @@ struct QRScannerView: View {
             if prikaziSeznam, let l = zadnjiLetIn {
                 // »Last let in: imetnik · VIP/miza · HH:MM:SS (N s ago)«: starost se osvezi vsako sekundo brez stanja zaslona.
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    Text(verbatim: SkenPrikaz.zadnjiLetIn(imetnik: l.imetnik, vip: l.vip, ob: l.ob, zdaj: ctx.date))
+                    Text(verbatim: SkenPrikaz.zadnjiLetIn(imetnik: l.imetnik, vip: l.vip, guestList: l.guestList, ob: l.ob, zdaj: ctx.date))
                         .foregroundColor(.white.opacity(0.75))
                 }
             }
@@ -517,6 +528,13 @@ struct QRScannerView: View {
             }
 
             // Rumeno: aplikacija gosta ne spusti sama. Vratar odloci; sken gre v vrsto in ga streznik preveri naknadno.
+            ForEach(k.vrstice, id: \.self) { v in
+                Text(verbatim: v)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(.yellow)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             if let prejsnji = k.prejsnjiSken {
                 Text(verbatim: prejsnji)
                     .font(.footnote)
@@ -524,34 +542,54 @@ struct QRScannerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            // Kartica ostane do »Let in« ali »Skip«; dokler je odprta, se druge kode ne obdelujejo (A4).
+            // Kartica ostane do »Let in« ali »Skip«; dokler je odprta, se nove kode ne obdelujejo (A4). »Let in« deluje samo, dokler je koda
+            // kartice v kadru (sicer onemogocen z namigom »Show the code again«); na kartici »Shown N s ago«.
             if p.ponudiVstop {
-                HStack(spacing: 10) {
-                    Button {
-                        zapriKartico()
-                    } label: {
-                        Text("Skip")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
-                            .background(Color.white.opacity(0.15))
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    if let qr = p.qr {
-                        Button {
-                            zaPotrditev = qr
-                        } label: {
-                            Text("Let in")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.black)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(Color.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+                    let prisotna = prisotnost.jePrisotna(p.qr, zdaj: ctx.date)
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            if let staro = SkenPrikaz.staroPred(k.ob, zdaj: ctx.date) {
+                                Text("Shown \(staro)")
+                                    .font(.footnote)
+                                    .foregroundColor(.white.opacity(0.65))
+                            }
+                            if !prisotna {
+                                Text("Show the code again")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundColor(.yellow)
+                            }
+                            Spacer(minLength: 0)
                         }
-                    } else {
-                        Spacer(minLength: 0)
+                        HStack(spacing: 10) {
+                            Button {
+                                zapriKartico()
+                            } label: {
+                                Text("Skip")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 20)
+                                    .padding(.vertical, 12)
+                                    .background(Color.white.opacity(0.15))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            if let qr = p.qr {
+                                Button {
+                                    zaPotrditev = qr
+                                } label: {
+                                    Text("Let in")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundColor(.black)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(Color.white.opacity(prisotna ? 1 : 0.35))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                }
+                                .disabled(!prisotna)
+                            } else {
+                                Spacer(minLength: 0)
+                            }
+                        }
                     }
                 }
             }
@@ -582,7 +620,7 @@ struct QRScannerView: View {
         k.prejsnjiSken = zadnjaRdeca.flatMap { SkenPrikaz.prejsnjiSken(razlog: $0.naslov, ob: $0.ob, zdaj: zdaj) }
         if p.vrsta == .navadna {
             if p.barva == .rdece { zadnjaRdeca = ZadnjaRdeca(naslov: p.naslov, ob: zdaj) }
-            if p.barva == .zeleno { zadnjiLetIn = ZadnjiLetIn(imetnik: p.imetnik, vip: p.vip, ob: zdaj) }
+            if p.barva == .zeleno { zadnjiLetIn = ZadnjiLetIn(imetnik: p.imetnik, vip: p.vip, guestList: p.guestList, ob: zdaj) }
         }
         if reduceMotion { kartica = k } else { withAnimation(.easeOut(duration: 0.18)) { kartica = k } }
         guard p.trajanjeKartice != nil else { return }
@@ -596,6 +634,23 @@ struct QRScannerView: View {
                     return
                 }
             }
+        }
+    }
+
+    /// Obvestilo kot vrstica na odprti kartici (ne nadomesti je); ena vrstica na naslov.
+    private func dodajVrstico(_ p: SkenPrikaz) {
+        guard var k = kartica else { return }
+        let vrstica = p.podnaslov.isEmpty ? p.naslov : p.naslov + ": " + p.podnaslov
+        if let i = k.vrstice.firstIndex(where: { $0.hasPrefix(p.naslov) }) { k.vrstice[i] = vrstica } else { k.vrstice.append(vrstica) }
+        kartica = k
+    }
+
+    private func haptika(_ barva: SkenSodba.Barva) {
+        let g = UINotificationFeedbackGenerator()
+        switch barva {
+        case .zeleno: g.notificationOccurred(.success)
+        case .rdece: g.notificationOccurred(.error)
+        case .rumeno: g.notificationOccurred(.warning)
         }
     }
 
@@ -619,7 +674,8 @@ struct QRScannerView: View {
         // vratarja, dokler je odprta, druge kode ne gredo skozi (A4); med listom, »Conflicts« in dialogom je odlocanje ustavljeno (S4).
         // Prisotnost se osvezuje VEDNO (zato `dovoli` in ne guard pred klicem): sicer bi prisotna koda izgledala odsotna.
         let dovoli = !obdelava && kartica?.prikaz.ponudiVstop != true && !pauzirano
-        switch prisotnost.okvir(koda, zdaj: zdaj, dovoli: dovoli) {
+        // Obvestila (vrnitve, TWICE, STILL IN FRAME) tecejo tudi med kartico »Let in« in med obdelavo; med listom/dialogom ne (se ne bi videla).
+        switch prisotnost.okvir(koda, zdaj: zdaj, dovoli: dovoli, obvestila: !pauzirano) {
         case .nic:
             return
         case .namig:
@@ -630,9 +686,13 @@ struct QRScannerView: View {
             if let z = zavrnitev {
                 seja.zabeleziPonovitev(razlog: z.razlog, serial: z.serial, dogodekId: z.dogodekId, imetnik: z.imetnik, kdaj: z.kdaj)
             }
-            // Obvestilo (SAME TICKET STILL IN FRAME) ne nadomesti rdece kartice ali odlocitve vratarja, nima haptike in ne steje.
-            if p.vrsta != .navadna, kartica?.prikaz.barva == .rdece || kartica?.prikaz.ponudiVstop == true { return }
-            pokazi(p, koda: k)
+            // Med kartico »Let in« (odlocitev vratarja) in pod rdeco se obvestilo STILL IN FRAME ne izgubi: pokaze se kot vrstica na kartici
+            // (rdeca nadomesti rdeco; med »Let in« so tudi rdece vrstice, da vratar ne izgubi gumba).
+            if kartica?.prikaz.ponudiVstop == true || (p.vrsta != .navadna && kartica?.prikaz.barva == .rdece) {
+                dodajVrstico(p)
+            } else {
+                pokazi(p, koda: k)
+            }
             if p.vrsta == .navadna { UINotificationFeedbackGenerator().notificationOccurred(.error) }
             napovejRezultat(p)
         case let .skeniraj(k):
@@ -647,12 +707,7 @@ struct QRScannerView: View {
                 case .rumeno: prisotnost.rumena(k, zdaj: ob)
                 }
                 pokazi(p, koda: k)
-                let g = UINotificationFeedbackGenerator()
-                switch p.barva {
-                case .zeleno: g.notificationOccurred(.success)
-                case .rdece: g.notificationOccurred(.error)
-                case .rumeno: g.notificationOccurred(.warning)
-                }
+                haptika(p.barva)
                 napovejRezultat(p)
             }
         }

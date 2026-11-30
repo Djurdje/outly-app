@@ -121,8 +121,8 @@ final class SkenZavrnjeniShramba {
     /// Koliko jih kaze list (najnovejsi zgoraj).
     nonisolated static let najvecVPrikazu = 200
 
-    private let disk: SkenDisk
-    private let ime: String
+    fileprivate let disk: SkenDisk
+    fileprivate let ime: String
     /// Od najstarejsega do najnovejsega.
     private(set) var zapisi: [SkenZavrnjen] = []
     /// false: zadnji zapis na disk ni uspel (zapisi so samo v pomnilniku). Ne vpliva na napis »Scans could not be saved« (ta velja za
@@ -144,9 +144,19 @@ final class SkenZavrnjeniShramba {
     }
 
     /// Odjava: pomnilnik in datoteke vseh klubov v mapi gredo stran (ime imetnika je podatek kluba).
-    static func pocistiVse(disk: SkenDisk) {
+    /// Vrne opravilo, ki pocaka na zapis v teku in sele nato (se enkrat) izbrise datoteke: zapis, ki je tekel ob brisanju mape, datoteke ne
+    /// sme obuditi z imeni imetnikov.
+    @discardableResult
+    static func pocistiVse(disk: SkenDisk) -> Task<Void, Never> {
         let predpona = disk.mapa.path + "#"
-        for (k, s) in skupne where k.hasPrefix(predpona) { s.pobrisiVse() }
+        let shrambe = skupne.filter { $0.key.hasPrefix(predpona) }.map { $0.value }
+        for s in shrambe { s.pobrisiVse() }
+        return Task { @MainActor in
+            for s in shrambe {
+                await s.pocakajZapis()
+                s.disk.izbrisi(s.ime)
+            }
+        }
     }
 
     init(disk: SkenDisk, klub: Int, zdaj: Date = Date()) {

@@ -18729,7 +18729,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pod Uspešnost dogodkov tapni dogodek za njegovo Analizo in Prijavo na vratih ali tapni Prikaži vse."
+            "value": "Pod Uspešnost dogodkov tapni dogodek za zavihka Analiza in Vstop pri vratih ali tapni Prikaži vse."
           }
         }
       }
@@ -19049,6 +19049,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prejšnji sken: ZAVRNJEN (%@) %@"
+          }
+        }
+      }
+    },
+    "Shown %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prikazano %@"
+          }
+        }
+      }
+    },
+    "Show the code again": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaži kodo znova"
           }
         }
       }

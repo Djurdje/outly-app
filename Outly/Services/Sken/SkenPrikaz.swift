@@ -43,7 +43,9 @@ struct SkenPrikaz: Equatable {
 
     private static func spojiStaro(_ osnova: String, _ kdaj: Date?, zdaj: Date) -> String {
         guard let kdaj, let staro = staroPred(kdaj, zdaj: zdaj) else { return osnova }
-        return osnova + " · " + staro
+        // Brez pike pred » · «: »Already used at 21:03 · 3 s ago«.
+        let brezPike = osnova.hasSuffix(".") ? String(osnova.dropLast()) : osnova
+        return brezPike + " · " + staro
     }
 
     /// »HH:MM:SS« (ura s sekundami na karticah in v »Previous«; vratar opazi zamenjavo zelena -> zelena).
@@ -82,10 +84,11 @@ struct SkenPrikaz: Equatable {
     }
 
     /// Vrstica pri stevcih po zeleni odlocitvi (brez besede sodbe, brez velikih crk): »Last let in: imetnik · VIP/miza · HH:MM:SS (N s ago)«.
-    static func zadnjiLetIn(imetnik: String?, vip: String?, ob: Date, zdaj: Date) -> String {
+    static func zadnjiLetIn(imetnik: String?, vip: String?, guestList: String? = nil, ob: Date, zdaj: Date) -> String {
         var deli: [String] = []
         if let imetnik, !imetnik.isEmpty { deli.append(imetnik) }
         if let vip, !vip.isEmpty { deli.append(vip) }
+        if let guestList, !guestList.isEmpty { deli.append(guestList) }
         deli.append(casSekunde(ob))
         let osnova = deli.joined(separator: " · ")
         if let staro = staroPred(ob, zdaj: zdaj) { return String(localized: "Last let in: \(osnova) (\(staro))") }

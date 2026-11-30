@@ -606,6 +606,8 @@ struct EventTicketsView: View {
     /// Zavihek pod naslovom (backend issue #444 D3v2): analiza (privzeto) ali vrata (vse, kar je bilo doslej).
     enum Zavihek: Hashable { case analiza, vrata }
     @State private var zavihek: Zavihek = .analiza
+    /// Fokus iskalnega polja (zavihek »Door check-in«): ob preklopu na »Analysis« se sprosti (tipkovnica ne ostane odprta nad analizo).
+    @FocusState private var iskanjeFokus: Bool
 
     @EnvironmentObject private var session: SessionStore
 
@@ -959,6 +961,9 @@ struct EventTicketsView: View {
         .outlyOzadje()
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
+        .onChange(of: zavihek) { _, novi in
+            if novi == .analiza { iskanjeFokus = false }
+        }
         .onAppear { vidno = true }
         // Analiza (samo owner, manager): enkrat ob prikazu, ne ob vsakem iskanju po seznamu. Tiho: 404 (star backend), 403 in omrezne
         // napake pomenijo »razdelka ni«; seznam vstopnic zaradi tega ne sme odpovedati. Backend jo predpomni ~60 s.
@@ -1155,6 +1160,7 @@ struct EventTicketsView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundColor(.white.opacity(0.5))
             TextField("Search by name, code or serial", text: $iskanje)
+                .focused($iskanjeFokus)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .submitLabel(.search)

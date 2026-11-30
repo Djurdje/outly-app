@@ -3548,22 +3548,28 @@ final class SkenStevciTests: XCTestCase {
         XCTAssertEqual(nova.zavrnjeni, 1)
     }
 
-    /// Ime imetnika je podatek kluba: ob odjavi (in odvzemu dostopa) zapis zavrnjenih izgine skupaj z ostalo shrambo skenerja.
-    func testZavrnjeniGredoStranObOdjavi() async {
+    /// Ime imetnika je podatek kluba: ob odjavi zapis zavrnjenih izgine - tudi iz DELJENE shrambe (privzeta za SkenSeja), ne samo iz
+    /// vbrizgane - in pocaka na zapis v teku, da datoteke ne obudi.
+    func testZavrnjeniGredoStranObOdjaviTudiDeljena() async {
         let s1 = Pomoc.serial()
         let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
-        let seja = naredi(a)
+        let disk = SkenDisk(mapa: mapa)
+        // Seja BREZ vbrizgane shrambe: uporabi SkenZavrnjeniShramba.deljena(disk:klub:).
+        let seja = SkenSeja(klubId: 1, uporabnikId: 7, api: a, disk: disk, deviceId: "naprava-1", vrsta: SkenVrsta(disk: disk), kljucOdmik: 0)
+        seja.zeton = { "zeton" }
         await seja.naloziDogodke()
         let qr = Pomoc.koda(kljuc, serial: s1, event: 42)
         _ = await seja.skeniraj(qr)
         _ = await seja.skeniraj(qr)
-        let prej = await zavrnjeniNaDisku(seja)
-        XCTAssertEqual(prej.first?.imetnik, "ana")
-        // Odjava: SkenOdjava.pocisti (pomnilnik deljene shrambe + datoteke) - nova seja na istem disku ne vidi nicesar.
-        SkenOdjava.pocisti(disk: SkenDisk(mapa: mapa), predpomnilniki: [], vstopnice: VstopniceShramba(mapa: mapa.appendingPathComponent("Vstopnice", isDirectory: true)))
         await seja.pocakajZapisZavrnjenih()
-        XCTAssertNil(SkenDisk(mapa: mapa).surovo(SkenDisk.imeZavrnjenih(klub: 1)))
-        XCTAssertTrue(SkenZavrnjeniShramba.deljena(disk: SkenDisk(mapa: mapa), klub: 1).zapisi.isEmpty)
+        let deljena = SkenZavrnjeniShramba.deljena(disk: disk, klub: 1)
+        XCTAssertEqual(deljena.zapisi.first?.imetnik, "ana", "seja je pisala v deljeno shrambo")
+        XCTAssertNotNil(disk.surovo(SkenDisk.imeZavrnjenih(klub: 1)))
+        // Odjava: SkenOdjava.pocisti (pomnilnik deljene shrambe + datoteke), nato pocakamo na koncno brisanje.
+        SkenOdjava.pocisti(disk: disk, predpomnilniki: [], vstopnice: VstopniceShramba(mapa: mapa.appendingPathComponent("Vstopnice", isDirectory: true)))
+        await SkenZavrnjeniShramba.pocistiVse(disk: disk).value
+        XCTAssertTrue(deljena.zapisi.isEmpty, "deljena shramba je prazna")
+        XCTAssertNil(disk.surovo(SkenDisk.imeZavrnjenih(klub: 1)), "datoteka je izbrisana")
     }
 
     // MARK: Popravki po pregledu (outly-app#143)
@@ -3609,6 +3615,20 @@ final class SkenStevciTests: XCTestCase {
         XCTAssertEqual(z.map { $0.razlog }, ["same_twice", "same_again"])
         XCTAssertEqual(SkenRazlogZavrnitve.naslov("same_again"), String(localized: "SAME TICKET AGAIN"))
         XCTAssertEqual(SkenRazlogZavrnitve.naslov("same_twice"), String(localized: "SAME TICKET TWICE"))
+    }
+
+    /// qa N-e: rezultat stare kode v1 prek POST /scan nosi serial, dogodek in ime imetnika (SAME TICKET AGAIN in »Last let in« imata podatke).
+    func testSpletniSkenV1NosiSerialDogodekInIme() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
+        a.spletniOdgovor = .success(ScanResult(result: "ok", message: "Welcome", usedAt: nil))
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let p = await seja.skeniraj(Pomoc.kodaV1(serial: s1, event: 42))
+        XCTAssertEqual(p.barva, .zeleno)
+        XCTAssertEqual(p.serial, s1)
+        XCTAssertEqual(p.dogodekId, 42)
+        XCTAssertEqual(p.imetnik, "ana")
     }
 
     /// Ena deljena shramba na klub in mapo (skener in priprava v ozadju si ne prepisujeta datoteke).

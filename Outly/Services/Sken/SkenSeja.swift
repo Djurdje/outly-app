@@ -803,7 +803,12 @@ final class SkenSeja: ObservableObject {
             } else {
                 zabeleziZavrnitev(SkenRazlogZavrnitve.izSpletnega(r.result), sodba: sodba, kdaj: SkenCas.razcleni(r.usedAt))
             }
-            return SkenPrikaz.iz(r)
+            // Serial, dogodek in ime imetnika iz lokalne sodbe: SAME TICKET AGAIN in »Last let in« imata podatke tudi po kodi v1.
+            var p = SkenPrikaz.iz(r)
+            p.serial = sodba.serial
+            p.dogodekId = sodba.dogodekId ?? d.id
+            p.imetnik = sodba.vstopnica?.holderUsername
+            return p
         case .failure(let napaka)?:
             if await jeOdvzemDostopa(napaka, poskusiPoslati: false) {
                 zabeleziZavrnitev("no_access")   // brez serial-a in imena (glej zgoraj)

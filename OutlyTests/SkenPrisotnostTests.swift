@@ -382,6 +382,8 @@ final class SkenPrisotnostTests: XCTestCase {
     func testZadnjiLetInVrstica() {
         XCTAssertEqual(SkenPrikaz.zadnjiLetIn(imetnik: "ana", vip: "VIP · T1", ob: t(0), zdaj: t(12)),
                        "Last let in: ana · VIP · T1 · \(SkenPrikaz.casSekunde(t(0))) (12 s ago)")
+        XCTAssertEqual(SkenPrikaz.zadnjiLetIn(imetnik: "ana", vip: nil, guestList: "Guest list · @host", ob: t(0), zdaj: t(5)),
+                       "Last let in: ana · Guest list · @host · \(SkenPrikaz.casSekunde(t(0))) (5 s ago)")
         XCTAssertEqual(SkenPrikaz.zadnjiLetIn(imetnik: nil, vip: nil, ob: t(0), zdaj: t(700)),
                        "Last let in: \(SkenPrikaz.casSekunde(t(0)))")
     }
@@ -533,6 +535,7 @@ final class SkenPrisotnostTests: XCTestCase {
         XCTAssertTrue(mlad.podnaslov.hasSuffix(" · 30 s ago"), mlad.podnaslov)
         let star = SkenPrikaz.iz(SkenSodba(razlog: .zeUporabljena, serial: "s", kdaj: t(0)), qr: "q", zdaj: t(700))
         XCTAssertFalse(star.podnaslov.contains("ago"), star.podnaslov)
+        XCTAssertFalse(mlad.podnaslov.contains(". · "), "brez pike pred » · «: \(mlad.podnaslov)")
     }
 
     func testPokazanoZnova() {
