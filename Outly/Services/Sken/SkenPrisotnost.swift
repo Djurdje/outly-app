@@ -96,36 +96,49 @@ final class SkenPrisotnost {
 
     // MARK: Okvir
 
-    /// Obdela VSE kode, ki jih je kamera javila v enem okvirju. `dovoli` = false: odlocanje je ustavljeno (obdelava tece, odprta rumena
-    /// kartica z »Let in«, potrditev, list ali dialog), prisotnost se vseeno osvezuje (sicer bi prisotna koda izgledala odsotna).
-    func okvir(_ kode: [String], zdaj: Date, dovoli: Bool = true) -> Ukrep {
+    /// Obdela VSE kode, ki jih je kamera javila v enem okvirju. `dovoli` = false: NOVIH odlocitev (motor) ni (obdelava tece, odprta rumena
+    /// kartica z »Let in«, potrditev, list ali dialog); prisotnost se vseeno osvezuje (sicer bi prisotna koda izgledala odsotna).
+    /// `obvestila` (privzeto = `dovoli`): vrnitve, »SAME TICKET TWICE« in »STILL IN FRAME« se izvedejo tudi, ko je odprta kartica z odlocitvijo
+    /// vratarja (zaslon jih pokaze kot vrstico na kartici); med listom, dialogom in »Checking…« pa se ne (ukrep bi se izgubil).
+    func okvir(_ kode: [String], zdaj: Date, dovoli: Bool = true, obvestila: Bool? = nil) -> Ukrep {
         pozabiStare(zdaj)
         guard !kode.isEmpty else { return .nic }
-        // 1) Prisotnost se osvezi VEDNO, najprej (pred kakrsnimkoli varovalom).
+        // 1) Prisotnost se osvezi VEDNO, najprej (pred kakrsnimkoli varovalom). Vrzel se izracuna iz PRAVEGA zadnjega okvirja s kodo.
         var razlicne: [String] = []
         for k in kode where !razlicne.contains(k) { razlicne.append(k) }
         for k in razlicne {
             guard var z = zapisi[k] else { continue }
-            if z.barva != .vObdelavi {
-                z.prekinjena = false
-                let presledek = zdaj.timeIntervalSince(z.zadnjiPojav)
-                if presledek >= Self.odsotnaPo { z.cakaVrnitev = true }
-                if presledek >= Self.vrzelPo { z.vrzel = true }
-            }
+            Self.uporabiPresledek(&z, zdaj: zdaj)
+            z.prekinjena = false
             z.zadnjiPojav = zdaj
             zapisi[k] = z
         }
         let dvakrat = kode.count > razlicne.count   // ista koda dvakrat v okvirju
-        let mozno = dovoli && zdaj >= blokadaDo
+        let blokiran = zdaj < blokadaDo
+        let mozno = dovoli && !blokiran
+        let mozno2 = (obvestila ?? dovoli) && !blokiran
 
-        // 2) Vrnitev ze spuscene (zelene) kode: RDECA, tudi ce je v kadru se druga koda (zelene kode se pri stetju ne stejejo).
-        if mozno {
+        // 2) Vrnitev ze spuscene (zelene) kode (vrzel >= 0,8 s): RDECA, tudi ce je v kadru se druga koda; ima prednost pred »vec kodami«.
+        if mozno2 {
             for k in razlicne {
                 if let z = zapisi[k], z.barva == .zelena, z.cakaVrnitev { return vrnitevZelene(k, z, zdaj: zdaj) }
             }
         }
 
-        // 3) Vec kod v okvirju: ze spuscene (zelene) kode se ne stejejo (nova koda ob njih se odloci normalno); dve neodlocheni = namig.
+        // 3) Zelena koda v kadru po vrzeli (>= 0,3 s) ali po 2,5 s: RUMENA »SAME TICKET STILL IN FRAME« ob VSAKI vrnitvi, tudi pri tuji zeleni in
+        //    ko so v kadru samo zelene kode. Ni odlocitev: ne steje, brez motorja, ni blokade. Zastavica se nastavi sele, ko je obvestilo vrnjeno.
+        if obvestila ?? dovoli {
+            for k in razlicne {
+                guard var z = zapisi[k], z.barva == .zelena, !z.vKadruPokazano, !z.cakaVrnitev,
+                      z.vrzel || zdaj.timeIntervalSince(z.odlocenoOb) >= Self.zelenaNajvec else { continue }
+                z.vKadruPokazano = true
+                zapisi[k] = z
+                return .pokazi(koda: k, prikaz: SkenPrikaz.istaVstopnicaSeVKadru(spusceno: z.odlocenoOb, imetnik: z.imetnik, zdaj: zdaj),
+                               zavrnitev: nil)
+            }
+        }
+
+        // 4) Vec kod v okvirju: ze spuscene (zelene) kode se ne stejejo (nova koda ob njih se odloci normalno); dve neodlocheni = namig.
         if razlicne.count >= 2 {
             let kandidati = razlicne.filter { zapisi[$0]?.barva != .zelena }
             if kandidati.count >= 2 {
@@ -133,15 +146,15 @@ final class SkenPrisotnost {
                 return .namig
             }
             guard let koda = kandidati.first else { return .nic }
-            return odlociEno(koda, zdaj: zdaj, mozno: mozno)
+            return odlociEno(koda, zdaj: zdaj, mozno: mozno, mozno2: mozno2)
         }
 
-        // 4) Ista koda dvakrat (samo ta koda v kadru): rdeca kartica, kode NE zapisemo v spomin kot rdeco; ko je kopija sama, gre v motor.
+        // 5) Ista koda dvakrat (samo ta koda v kadru): rdeca kartica (steje kot refused, enkrat na predstavitev); kode NE zapisemo kot rdeco.
         let koda = razlicne[0]
         if dvakrat {
             // Kopiji ostaneta v kadru: kartica se sprozi enkrat (naslednji okvirji osvezijo samo cas), ne vsak okvir.
             if dvakratKoda == koda, zdaj.timeIntervalSince(dvakratZadnji) < Self.odsotnaPo { dvakratZadnji = zdaj; return .nic }
-            guard mozno else { return .nic }
+            guard mozno2 else { return .nic }
             dvakratKoda = koda
             dvakratZadnji = zdaj
             blokadaDo = zdaj.addingTimeInterval(Self.blokada)
@@ -149,30 +162,35 @@ final class SkenPrisotnost {
             return .pokazi(koda: koda, prikaz: SkenPrikaz.istaVstopnicaDvakrat(),
                            zavrnitev: Zavrnitev(razlog: "same_twice", serial: z?.serial, dogodekId: z?.dogodekId, imetnik: z?.imetnik, kdaj: nil))
         }
-        return odlociEno(koda, zdaj: zdaj, mozno: mozno)
+        return odlociEno(koda, zdaj: zdaj, mozno: mozno, mozno2: mozno2)
+    }
+
+    /// Vrzel od PRAVEGA zadnjega okvirja s kodo do `zdaj`: >= 0,3 s = vrzel (zelena se konca, ob vrnitvi rumena; zastavica obvestila se ponastavi),
+    /// >= 0,8 s = koda je bila odsotna (naslednji pojav je vrnitev). Odlocitev (zelena, rdeca, rumena) NIKOLI ne nastavi »zadnji pojav = zdaj«.
+    private static func uporabiPresledek(_ z: inout Zapis, zdaj: Date) {
+        // Tolerance 1 ms: casi so Date (plavajoca vejica), pragovi pa tocni.
+        let presledek = zdaj.timeIntervalSince(z.zadnjiPojav) + 0.001
+        if presledek >= vrzelPo {
+            z.vrzel = true
+            z.vKadruPokazano = false
+        }
+        if presledek >= odsotnaPo { z.cakaVrnitev = true }
     }
 
     /// Ena koda v okvirju (ali edina, ki jo je treba odlociti).
-    private func odlociEno(_ koda: String, zdaj: Date, mozno: Bool) -> Ukrep {
+    private func odlociEno(_ koda: String, zdaj: Date, mozno: Bool, mozno2: Bool) -> Ukrep {
         guard let z = zapisi[koda] else {
             guard mozno else { return .nic }
+            // Dokler sta bili pred kratkim v kadru dve kopiji te kode (TWICE), gre v motor sele, ko 0,8 s ni bilo dvojnega okvirja.
+            if dvakratKoda == koda, zdaj.timeIntervalSince(dvakratZadnji) < Self.odsotnaPo { return .nic }
             zacni(koda, zdaj: zdaj)
             return .skeniraj(koda)
         }
-        guard z.barva != .vObdelavi else { return .nic }
         switch z.barva {
-        case .vObdelavi:
-            return .nic
-        case .zelena:
-            // Vrnitev se je izvedla zgoraj. Prisotna zelena po koncu: rumeno obvestilo (enkrat), ne odlocitev.
-            guard mozno, !z.vKadruPokazano, zelenaKonec(z, zdaj: zdaj) else { return .nic }
-            var n = z
-            n.vKadruPokazano = true
-            zapisi[koda] = n
-            return .pokazi(koda: koda, prikaz: SkenPrikaz.istaVstopnicaSeVKadru(spusceno: z.odlocenoOb, imetnik: z.imetnik, zdaj: zdaj),
-                           zavrnitev: nil)
+        case .vObdelavi, .zelena:
+            return .nic   // zelena: vrnitev in obvestilo sta obravnavana zgoraj
         case .rdeca:
-            guard z.cakaVrnitev, mozno else { return .nic }
+            guard z.cakaVrnitev, mozno2 else { return .nic }
             var n = z
             n.cakaVrnitev = false
             zapisi[koda] = n
@@ -191,16 +209,8 @@ final class SkenPrisotnost {
                      kdaj: z.odlocenoOb, zdaj: zdaj, steje: true)
     }
 
-    /// Zelena odlocitev je potekla: 2,5 s po odlocitvi ali (>= 1,5 s po odlocitvi in) po prvi vrzeli kode.
-    private func zelenaKonec(_ z: Zapis, zdaj: Date) -> Bool {
-        let starost = zdaj.timeIntervalSince(z.odlocenoOb)
-        if starost >= Self.zelenaNajvec { return true }
-        guard starost >= Self.zelenaNajmanj else { return false }
-        return z.vrzel || zdaj.timeIntervalSince(z.zadnjiPojav) >= Self.vrzelPo
-    }
-
-    /// Prekinitev seje kamere / odhod v ozadje / ponoven zagon kamere (A v3 #6): vse odlocene kode so odsotne (naslednji pojav je vrnitev),
-    /// zelena ugasne.
+    /// Prekinitev seje kamere / ozadje (`.background`) / napaka seje (A v3 #6): vse odlocene kode so odsotne (naslednji pojav je vrnitev),
+    /// zelena ugasne. NE ob `.inactive` (Low Battery, Control Center, Face ID: kamera tece naprej).
     func prekinitev() {
         for k in Array(zapisi.keys) where zapisi[k]?.barva != .vObdelavi {
             zapisi[k]?.prekinjena = true
@@ -216,10 +226,10 @@ final class SkenPrisotnost {
         var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: .rdeca, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
         z.odlocenoOb = zdaj
         z.barva = .rdeca
-        z.zadnjiPojav = zdaj
         z.prikaz = prikaz
         z.dvakrat = dvakrat
         z.cakaVrnitev = false
+        z.vrzel = false
         zapisi[koda] = z
         blokadaDo = zdaj.addingTimeInterval(Self.blokada)
         pospravi()
@@ -229,28 +239,12 @@ final class SkenPrisotnost {
 
     // MARK: Zapis odlocitev (klice zaslon, ko ima motor rezultat)
 
-    /// Koda gre v motor: do odlocitve jo ignoriramo, ne glede na prisotnost.
+    /// Koda gre v motor: do odlocitve jo ignoriramo, ne glede na prisotnost. Vrzeli med obdelavo (strežnik do 2 s) se zbirajo v zastavicah.
     func zacni(_ koda: String, zdaj: Date) {
         var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: .vObdelavi, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
         z.barva = .vObdelavi
         z.zadnjiPojav = zdaj
         z.zadnjiPoskus = zdaj
-        z.cakaVrnitev = false
-        zapisi[koda] = z
-        pospravi()
-    }
-
-    /// Zelena (tudi rocni »Let in«): gost je noter.
-    func zelena(_ koda: String, zdaj: Date, imetnik: String?, serial: String?, dogodekId: Int?) {
-        var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: .zelena, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
-        z.odlocenoOb = zdaj
-        z.barva = .zelena
-        z.zadnjiPojav = max(z.zadnjiPojav, zdaj)
-        z.imetnik = imetnik
-        z.serial = serial
-        z.dogodekId = dogodekId
-        z.prikaz = nil
-        z.dvakrat = false
         z.cakaVrnitev = false
         z.vrzel = false
         z.vKadruPokazano = false
@@ -258,36 +252,54 @@ final class SkenPrisotnost {
         pospravi()
     }
 
+    /// Skupno za odlocitve: zastavice vrzeli iz PRAVEGA zadnjega okvirja (odlocitev ne nastavi zadnjega pojava na `zdaj`). Koda, ki se je
+    /// obdelovala, obdrzi vrzeli, nabrane med obdelavo; koda iz druge odlocitve (npr. rocni »Let in« po rumeni) izracuna vrzel na novo.
+    private func odloci(_ koda: String, barva: Barva, zdaj: Date, spremeni: (inout Zapis) -> Void) {
+        var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: barva, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
+        if z.barva != .vObdelavi {
+            z.vrzel = false
+            z.cakaVrnitev = false
+        }
+        Self.uporabiPresledek(&z, zdaj: zdaj)
+        z.odlocenoOb = zdaj
+        z.barva = barva
+        z.prekinjena = false
+        z.dvakrat = false
+        spremeni(&z)
+        zapisi[koda] = z
+        pospravi()
+    }
+
+    /// Zelena (tudi rocni »Let in«): gost je noter. `zadnjiPojav` ostane pravi zadnji okvir s kodo (ne `zdaj`): ce je koda ze odsotna,
+    /// je njen naslednji pojav vrnitev (RDECA); ce je bila vrzel, ob pojavu rumena.
+    func zelena(_ koda: String, zdaj: Date, imetnik: String?, serial: String?, dogodekId: Int?) {
+        odloci(koda, barva: .zelena, zdaj: zdaj) { z in
+            z.imetnik = imetnik
+            z.serial = serial
+            z.dogodekId = dogodekId
+            z.prikaz = nil
+            z.vKadruPokazano = false
+        }
+    }
+
     /// Rdeca odlocitev motorja: 2 s nobene nove odlocitve; vrnitev pokaze isto kartico (ne steje znova).
     func rdecaOdlocitev(_ koda: String, zdaj: Date, prikaz: SkenPrikaz) {
-        var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: .rdeca, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
-        z.odlocenoOb = zdaj
-        z.barva = .rdeca
-        z.zadnjiPojav = max(z.zadnjiPojav, zdaj)
-        z.imetnik = prikaz.imetnik
-        z.serial = prikaz.serial
-        z.dogodekId = prikaz.dogodekId
-        z.prikaz = prikaz
-        z.dvakrat = false
-        z.cakaVrnitev = false
-        zapisi[koda] = z
+        odloci(koda, barva: .rdeca, zdaj: zdaj) { z in
+            z.imetnik = prikaz.imetnik
+            z.serial = prikaz.serial
+            z.dogodekId = prikaz.dogodekId
+            z.prikaz = prikaz
+        }
         blokadaDo = zdaj.addingTimeInterval(Self.blokada)
-        pospravi()
     }
 
     /// Rumena ali napaka preverjanja: ponoven poskus ob vrnitvi, najprej 2 s po tem; 2 s blokade za druge kode.
     func rumena(_ koda: String, zdaj: Date) {
-        var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: .rumena, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
-        z.odlocenoOb = zdaj
-        z.barva = .rumena
-        z.zadnjiPojav = max(z.zadnjiPojav, zdaj)
-        z.zadnjiPoskus = zdaj
-        z.prikaz = nil
-        z.dvakrat = false
-        z.cakaVrnitev = false
-        zapisi[koda] = z
+        odloci(koda, barva: .rumena, zdaj: zdaj) { z in
+            z.zadnjiPoskus = zdaj
+            z.prikaz = nil
+        }
         blokadaDo = zdaj.addingTimeInterval(Self.blokada)
-        pospravi()
     }
 
     func pocisti() {
@@ -320,9 +332,12 @@ final class SkenPrisotnost {
         case .zeleno:
             if namigVeljaDo(zdaj) { return true }   // vec kod v kadru: zelena takoj ugasne
             if starost >= Self.zelenaNajvec { return true }
+            guard let koda, let z = zapisi[koda] else { return starost >= Self.zelenaNajmanj }
+            // Prekinitev kamere: zelena ugasne takoj. Vrnitev po vrzeli jo zamenja rumena kartica (okvir() vrne obvestilo takoj, ne glede na
+            // 1,5 s); spodnja meja 1,5 s velja samo, ko koda odide in se ne vrne.
+            if z.prekinjena { return true }
             guard starost >= Self.zelenaNajmanj else { return false }
-            guard let koda, let z = zapisi[koda] else { return true }
-            return z.vrzel || z.prekinjena || zdaj.timeIntervalSince(z.zadnjiPojav) >= Self.vrzelPo
+            return z.vrzel || zdaj.timeIntervalSince(z.zadnjiPojav) >= Self.vrzelPo
         case .rdece, .rumeno:
             guard starost >= Self.rdecaNajmanj else { return false }
             return !jePrisotna(koda, zdaj: zdaj)
