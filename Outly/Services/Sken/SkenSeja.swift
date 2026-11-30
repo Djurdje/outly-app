@@ -168,7 +168,11 @@ final class SkenSeja: ObservableObject {
     @Published private(set) var konflikti: [SkenKonflikt] = []
     /// false: zadnji zapis na disk ni uspel, skeni so samo v pomnilniku.
     @Published private(set) var zapisOK = true
+    /// »N in« (#444 B1): vstopnice AKTIVNIH dogodkov, ki so noter, z vseh telefonov: unija po serialu iz `used` v zadnjem prenesenem
+    /// seznamu in lokalnih skenov tega telefona (tudi rocni »Let in«), ki jih seznam se nima. Zivi na disku (seznam, lokalni skeni),
+    /// zato se ne ponastavi ob zaprtju skenerja. Preracuna se ob prenosu seznama in ob lokalnem skenu, ne ob vsakem tiku.
     @Published private(set) var sprejeti = 0
+    /// »N refused« (#444 B2): rdece odlocitve NA TEM TELEFONU za aktivne dogodke (shranjene na disku, `zavrnjeniShramba`).
     @Published private(set) var zavrnjeni = 0
     /// Tece preverjanje na strezniku (hitra pot ali spletni sken): zaslon kaze »Checking…«.
     @Published private(set) var preverjaNaStrezniku = false
@@ -194,6 +198,9 @@ final class SkenSeja: ObservableObject {
     private let rokStreznika: Double
     private let rokSpletni: Double
     private let kljucOdmik: Double
+    private let zavrnjeniShramba: SkenZavrnjeniShramba
+    /// Seznam dogodkov se je spremenil: naslednja uskladitev znova obreze in prestej zavrnitve (tudi ce je mnozica aktivnih enaka).
+    private var dogodkiSpremenjeni = true
 
     /// Okna objavljenih dogodkov, razclenjena ob vsaki spremembi `dogodki` (tik ne razclenjuje nizov vsako sekundo).
     private var okna: [SkenOkno.Okno] = []
@@ -268,7 +275,8 @@ final class SkenSeja: ObservableObject {
     /// Testi podajo svojo (nov zagon aplikacije = nova vrsta z diska).
     init(klubId: Int, uporabnikId: Int? = nil, api: SkenApi, disk: SkenDisk = SkenDisk(),
          deviceId: String = SkenNaprava.id(), vrsta: SkenVrsta? = nil,
-         rokStreznika: Double = 2.0, rokSpletni: Double = 4.0, kljucOdmik: Double = SkenSeja.kljucNajmanjMedPoskusi) {
+         rokStreznika: Double = 2.0, rokSpletni: Double = 4.0, kljucOdmik: Double = SkenSeja.kljucNajmanjMedPoskusi,
+         zavrnjeni: SkenZavrnjeniShramba? = nil) {
         self.klubId = klubId
         self.uporabnikId = uporabnikId
         self.api = api
@@ -278,6 +286,7 @@ final class SkenSeja: ObservableObject {
         self.rokStreznika = rokStreznika
         self.rokSpletni = rokSpletni
         self.kljucOdmik = kljucOdmik
+        self.zavrnjeniShramba = zavrnjeni ?? SkenZavrnjeniShramba.deljena(disk: disk, klub: klubId)
         osveziStevce()
     }
 
@@ -413,7 +422,8 @@ final class SkenSeja: ObservableObject {
     func uskladiAktivne(zdaj zdajPodan: Date? = nil, razprsi: Bool = false) {
         let zdaj = zdajPodan ?? ura()
         let nova = SkenOkno.aktivniIz(okna: okna, zdaj: zdaj)
-        if nova != aktivni { aktivni = nova }
+        let aktivniSpremenjeni = nova != aktivni
+        if aktivniSpremenjeni { aktivni = nova }
         let sledeci = SkenOkno.naslednjiIz(okna: okna, zdaj: zdaj)
         if sledeci != naslednji { naslednji = sledeci }
 
@@ -432,6 +442,11 @@ final class SkenSeja: ObservableObject {
             zazeniNalaganjeIzDiska(d.id, generacija: zadnjaGeneracija)
         }
         osveziPovzetek(zdaj: zdaj)
+        if aktivniSpremenjeni || dogodkiSpremenjeni {
+            dogodkiSpremenjeni = false
+            osveziVstope()
+            osveziZavrnjene(zdaj: zdaj)
+        }
         posodobiPripravo()
     }
 
@@ -444,6 +459,7 @@ final class SkenSeja: ObservableObject {
     private func postaviDogodke(_ seznam: [SkenDogodek]) {
         dogodki = seznam
         okna = SkenOkno.okna(seznam)
+        dogodkiSpremenjeni = true
     }
 
     private func ucitajKljucIzDiska() {
@@ -460,21 +476,23 @@ final class SkenSeja: ObservableObject {
         let klub = klubId
         let disku = disk
         let naloga = Task { [weak self] in
-            let shranjen = await Task.detached { () -> (ScanList, SkenSeznamMeta)? in
+            // Indeks se zgradi TUDI izven glavne niti (20 000 vstopnic: slovar in mnozica uporabljenih), na glavni niti ostane samo dodelitev.
+            let shranjen = await Task.detached { () -> (Int, SkenIndeks, SkenSeznamMeta)? in
                 guard let podatki = disku.surovo(SkenDisk.imeSeznama(klub: klub, dogodek: id)),
                       let meta = disku.preberi(SkenSeznamMeta.self, SkenDisk.imeMeta(klub: klub, dogodek: id)),
                       let l = try? JSONDecoder().decode(ScanList.self, from: podatki) else { return nil }
-                return (l, meta)
+                return (l.eventId, SkenIndeks(l), meta)
             }.value
             guard let self else { return }
             // Samo svoj zapis: dogodek je med branjem lahko izstopil in znova vstopil (nov vstop ima svojo nalogo).
             if self.nalaganjaIzDiska[id]?.generacija == generacija { self.nalaganjaIzDiska.removeValue(forKey: id) }
             guard self.stanja[id]?.generacija == generacija else { return }
-            guard let (l, meta) = shranjen, l.eventId == id || l.eventId == 0, self.stanja[id]?.indeks == nil else { return }
-            self.stanja[id]?.indeks = SkenIndeks(l)
+            guard let (listEventId, indeks, meta) = shranjen, listEventId == id || listEventId == 0, self.stanja[id]?.indeks == nil else { return }
+            self.stanja[id]?.indeks = indeks
             self.stanja[id]?.seznamHash = meta.hash
             self.stanja[id]?.zadnjiPrenos = meta.prenesenoOb
             self.osveziPovzetek()
+            self.osveziVstope()
         }
         nalaganjaIzDiska[id] = (generacija, naloga)
     }
@@ -626,6 +644,7 @@ final class SkenSeja: ObservableObject {
             stanja[id]?.uraNapacna = Self.jeUraNapacna(generatedAt: seznam.generatedAt, zdaj: zdaj)
             stanja[id]?.neuspehiPrenosa = 0
             osveziPovzetek()
+            osveziVstope()   // nov seznam: `used` z drugih telefonov
             zapisiSeznamNaDisk(id, podatki, meta: SkenSeznamMeta(hash: hash, prenesenoOb: zdaj))
             // Kljuc primerjamo po `kid` ob vsakem prenosu (STATE.md: zamenjava QR_SECRET spremeni javni kljuc). Stari kljuc ostane,
             // dokler novega ne dobimo: kode z novim `kid` so takrat rumene, ne rdece (SkenOdlocitev).
@@ -654,7 +673,7 @@ final class SkenSeja: ObservableObject {
     func skeniraj(_ surova: String) async -> SkenPrikaz {
         let qr = surova.trimmingCharacters(in: .whitespacesAndNewlines)
         // Streznik je ze povedal, da uporabnik ni vec v ekipi kluba: z lokalnim kljucem bi se kode se vedno dale zeleno spustiti.
-        if dostopOdvzet { zavrnjeni += 1; return SkenPrikaz.brezDostopa() }
+        if dostopOdvzet { zabeleziZavrnitev("no_access"); return SkenPrikaz.brezDostopa() }
         uskladiAktivne()   // dogodek je lahko vstopil v okno po zadnjem tiku
         switch SkenKoda.razcleni(qr) {
         case let .v1(telo), let .v2(telo, _, _): await pocakajNalaganjeIzDiska(telo.eventId)
@@ -664,12 +683,12 @@ final class SkenSeja: ObservableObject {
                                          indeksi: stanja.compactMapValues { $0.indeks }, lokalni: stanja.mapValues { $0.lokalni })
         switch sodba.barva {
         case .rdece:
-            zavrnjeni += 1
+            zabeleziZavrnitev(SkenRazlogZavrnitve.iz(sodba.razlog), sodba: sodba)
             if sodba.razlog == .nijeZaDanes { osveziDogodkeZaradiKode(dogodekId: sodba.dogodekId) }
             return SkenPrikaz.iz(sodba, qr: qr)
         case .zeleno, .rumeno:
             guard let id = sodba.dogodekId, let d = aktivni.first(where: { $0.id == id }) else {
-                zavrnjeni += 1   // ne more se zgoditi: zeleno/rumeno nastane samo za aktiven dogodek
+                zabeleziZavrnitev("not_today", sodba: sodba)   // ne more se zgoditi: zeleno/rumeno nastane samo za aktiven dogodek
                 return SkenPrikaz.iz(SkenSodba(razlog: .nijeZaDanes, serial: sodba.serial), qr: qr)
             }
             if sodba.barva == .zeleno { return await sprejmiZeleno(qr: qr, sodba: sodba, dogodek: d) }
@@ -703,6 +722,7 @@ final class SkenSeja: ObservableObject {
         f(&l)
         stanja[dogodekId]?.lokalni = l
         if !disk.zapisi(SkenLokalniSkeni(casi: l), SkenDisk.imeLokalnih(klub: klubId, dogodek: dogodekId)) { zapisOK = false }
+        osveziVstope()
     }
 
     /// Lokalno zelena koda v2. Z povezavo (K2) gre vnos najprej v vrsto (isti client_scan_id), nato takoj na streznik: dva vratarja,
@@ -719,7 +739,6 @@ final class SkenSeja: ObservableObject {
         osveziStevce()
 
         guard hitro else {
-            sprejeti += 1
             if zaporedneNapake == 0 { Task { await poslji() } }
             return SkenPrikaz.iz(sodba, qr: qr)
         }
@@ -738,13 +757,12 @@ final class SkenSeja: ObservableObject {
                 vrsta.odstrani(vnos.clientScanId)
                 osveziStevce()
                 if r.result == "ok" {
-                    sprejeti += 1
                     // Streznik je potrdil: opomba »ni na seznamu, streznik preveri pozneje« ne velja vec.
-                    return SkenPrikaz.iz(SkenSodba(razlog: .veljavna, serial: sodba.serial, vstopnica: sodba.vstopnica), qr: qr)
+                    return SkenPrikaz.iz(SkenSodba(razlog: .veljavna, serial: sodba.serial, vstopnica: sodba.vstopnica, dogodekId: sodba.dogodekId), qr: qr)
                 }
                 // Streznik gosta ni spustil: ni vstopa, ni konflikta; naslednji sken iste kode naj spet vpraša streznik.
                 spremeniLokalne(d.id) { $0.removeValue(forKey: kljucLokalnih) }
-                zavrnjeni += 1
+                zabeleziZavrnitev(SkenRazlogZavrnitve.izStreznika(r.result, privzeto: "invalid"), sodba: sodba, kdaj: SkenCas.razcleni(r.usedAt))
                 return SkenPrikaz.iz(streznik: r.result, usedAt: r.usedAt, sodba: sodba)
             }
         case .failure(let napaka)?:
@@ -752,7 +770,7 @@ final class SkenSeja: ObservableObject {
                 // Gost ni bil spuscen: vnosa ne obdrzimo kot »sprejetega«; brezDostopa pove vratarju, zakaj je rdece.
                 vrsta.odstrani(vnos.clientScanId)
                 osveziStevce()
-                zavrnjeni += 1
+                zabeleziZavrnitev("no_access")   // brez serial-a in imena: dostop je odvzet, podatkov kluba ne hranimo vec
                 return SkenPrikaz.brezDostopa()
             }
             zabeleziNapako(napaka)
@@ -761,7 +779,6 @@ final class SkenSeja: ObservableObject {
         }
         // Brez dokoncnega odgovora: vnos ostane v vrsti in ga periodicno posiljanje poslje (idempotentno po client_scan_id).
         vrsta.sprosti(vnos.clientScanId)
-        sprejeti += 1
         return SkenPrikaz.iz(sodba, qr: qr)
     }
 
@@ -780,17 +797,22 @@ final class SkenSeja: ObservableObject {
         case .success(let r)?:
             zabeleziUspeh()
             if r.result == "ok" {
-                sprejeti += 1
                 let kljucLokalnih = sodba.serial ?? qr
                 let ob = ura()
                 spremeniLokalne(d.id) { $0[kljucLokalnih] = ob }   // brez povezave ista koda ne sme spet na rumeno -> rdece "ze skenirano"
             } else {
-                zavrnjeni += 1
+                zabeleziZavrnitev(SkenRazlogZavrnitve.izSpletnega(r.result), sodba: sodba, kdaj: SkenCas.razcleni(r.usedAt))
             }
-            return SkenPrikaz.iz(r)
+            // Serial, dogodek in ime imetnika iz lokalne sodbe: SAME TICKET AGAIN in »Last let in« imata podatke tudi po kodi v1.
+            var p = SkenPrikaz.iz(r)
+            p.serial = sodba.serial
+            p.dogodekId = sodba.dogodekId ?? d.id
+            // Sodba za kodo v1 vstopnice ne nosi (podpisa ni mogoce preveriti): ime iz seznama dogodka po serialu iz kode.
+            p.imetnik = sodba.vstopnica?.holderUsername ?? sodba.serial.flatMap { stanja[d.id]?.indeks?.vstopnice[$0]?.holderUsername }
+            return p
         case .failure(let napaka)?:
             if await jeOdvzemDostopa(napaka, poskusiPoslati: false) {
-                zavrnjeni += 1
+                zabeleziZavrnitev("no_access")   // brez serial-a in imena (glej zgoraj)
                 return SkenPrikaz.brezDostopa()
             }
             zabeleziNapako(napaka)
@@ -805,24 +827,32 @@ final class SkenSeja: ObservableObject {
     func spustiRocno(qr surova: String) -> SkenPrikaz {
         let qr = surova.trimmingCharacters(in: .whitespacesAndNewlines)
         guard case let .v1(telo) = SkenKoda.razcleni(qr) else {
-            return SkenPrikaz.iz(SkenSodba(razlog: .neveljavna), qr: qr)
+            let sodba = SkenSodba(razlog: .neveljavna)
+            zabeleziZavrnitev("invalid", sodba: sodba)
+            return SkenPrikaz.iz(sodba, qr: qr)
         }
         uskladiAktivne()
         guard aktivni.contains(where: { $0.id == telo.eventId }) else {
-            return SkenPrikaz.iz(SkenSodba(razlog: .nijeZaDanes, serial: telo.serial, dogodekId: telo.eventId), qr: qr)
+            let sodba = SkenSodba(razlog: .nijeZaDanes, serial: telo.serial, dogodekId: telo.eventId)
+            zabeleziZavrnitev("not_today", sodba: sodba)
+            return SkenPrikaz.iz(sodba, qr: qr)
         }
         // event_id v kodi v1 ni podpisan: ista vstopnica je lahko ze skenirana pod DRUGIM aktivnim dogodkom (negativni dokaz).
         if let cas = SkenOdlocitev.lokalniSkenKjerkoli(serial: telo.serial, aktivni: Set(aktivni.map { $0.id }),
                                                           lokalni: stanja.mapValues { $0.lokalni }, najprej: telo.eventId) {
-            return SkenPrikaz.iz(SkenSodba(razlog: .zeUporabljenaLokalno, serial: telo.serial, kdaj: cas), qr: qr)
+            let sodba = SkenSodba(razlog: .zeUporabljenaLokalno, serial: telo.serial, kdaj: cas, dogodekId: telo.eventId)
+            zabeleziZavrnitev("already_used", sodba: sodba)
+            return SkenPrikaz.iz(sodba, qr: qr)
         }
         let vnos = SkenVnos(qr: qr, serial: telo.serial, eventId: telo.eventId, klubId: klubId, uporabnikId: uporabnikId)
         vrsta.dodaj(vnos)
         spremeniLokalne(telo.eventId) { $0[telo.serial] = vnos.scannedAt }
         osveziStevce()
-        sprejeti += 1
         if zaporedneNapake == 0 { Task { await poslji() } }
-        return SkenPrikaz.spusceniRocno()
+        var p = SkenPrikaz.spusceniRocno()
+        p.serial = telo.serial
+        p.dogodekId = telo.eventId
+        return p
     }
 
     private func opisImetnika(_ v: ScanListTicket?) -> String? {
@@ -972,6 +1002,7 @@ final class SkenSeja: ObservableObject {
         cakajociZapisi.removeAll()
         await zapisSeznamovTece?.value
         disk.pocistiKlub(klubId)
+        zavrnjeniShramba.pobrisiVse()
         SkenOdjava.pocistiPredpomnilnik()   // scan-list z imeni imetnikov je tudi v URLCache
         postaviDogodke([])
         uskladiAktivne()   // brez dogodkov ni aktivnih: pobrise stanja (seznami, lokalni skeni v pomnilniku) in povzetek
@@ -995,6 +1026,72 @@ final class SkenSeja: ObservableObject {
         cakajoce = vrsta.stevilo(klub: klubId, uporabnik: uporabnikId)
         konflikti = vrsta.nepotrjeniKonflikti(klub: klubId, uporabnik: uporabnikId)
         zapisOK = vrsta.zapisUspel
+    }
+
+    // MARK: - Stevca »in« in »refused« (#444 B)
+
+    /// Koliko vstopnic dogodka je noter: `used` v seznamu + lokalni skeni, ki jih seznam se nima (ista vstopnica se steje enkrat).
+    nonisolated static func stVstopov(uporabljeni: Set<String>?, lokalni: [String: Date]) -> Int {
+        guard let uporabljeni else { return lokalni.count }
+        var n = uporabljeni.count
+        for serial in lokalni.keys where !uporabljeni.contains(serial) { n += 1 }
+        return n
+    }
+
+    private func osveziVstope() {
+        var n = 0
+        for d in aktivni {
+            guard let st = stanja[d.id] else { continue }
+            n += Self.stVstopov(uporabljeni: st.indeks?.uporabljeni, lokalni: st.lokalni)
+        }
+        if n != sprejeti { sprejeti = n }
+    }
+
+    /// Zacetek okna najzgodnejsega aktivnega dogodka: zapisi brez dogodka, starejsi od tega, ne stejejo vec.
+    private func odKdajZavrnjenih() -> Date? {
+        let idji = Set(aktivni.map { $0.id })
+        return okna.filter { idji.contains($0.dogodek.id) }.map { $0.odprtoOd }.min()
+    }
+
+    /// Obreze zapise, ki ne smejo ostati (dogodek zapustil okno, 24 h), in preracuna rdeco stevilko.
+    private func osveziZavrnjene(zdaj: Date? = nil) {
+        let idji = Set(aktivni.map { $0.id })
+        let od = odKdajZavrnjenih()
+        zavrnjeniShramba.obrezi(zdaj: zdaj ?? ura(), aktivni: idji, odKdaj: od, poznaDogodke: dogodkiNalozeni && !dogodki.isEmpty)
+        let n = zavrnjeniShramba.stevilo(aktivni: idji, odKdaj: od)
+        if n != zavrnjeni { zavrnjeni = n }
+    }
+
+    /// Zapise zavrnitev (rdeca odlocitev na tem telefonu). BREZ surove kode (B4). Dogodek se shrani samo, ce je ob skenu aktiven;
+    /// koda za drug dan ali tuj QR je zapis brez dogodka.
+    private func zabeleziZavrnitev(_ razlog: String, sodba: SkenSodba? = nil, kdaj: Date? = nil) {
+        let dogodek = sodba?.dogodekId.flatMap { id in aktivni.contains(where: { $0.id == id }) ? id : nil }
+        // Ime imetnika: iz sodbe, sicer iz seznama dogodka (lokalna sodba »ze skenirano« vstopnice ne nosi s sabo).
+        let ime = sodba?.vstopnica?.holderUsername
+            ?? sodba.flatMap { s in s.serial.flatMap { serial in dogodek.flatMap { stanja[$0]?.indeks?.vstopnice[serial]?.holderUsername } } }
+        vpisiZavrnitev(razlog, dogodekId: dogodek, serial: sodba?.serial, imetnik: ime, kdaj: kdaj ?? sodba?.kdaj)
+    }
+
+    private func vpisiZavrnitev(_ razlog: String, dogodekId: Int?, serial: String?, imetnik: String?, kdaj: Date?) {
+        // Napaka zapisa zavrnjenih NE sproži napisa »Scans could not be saved« (ta velja za vrsto skenov).
+        zavrnjeniShramba.dodaj(SkenZavrnjen(ob: ura(), razlog: razlog, dogodekId: dogodekId, serial: serial,
+                                            imetnik: (imetnik?.isEmpty ?? true) ? nil : imetnik, kdaj: kdaj))
+        osveziZavrnjene()
+    }
+
+    /// Zavrnitev brez motorja (backend issue #444 A v2): »SAME TICKET AGAIN« (vrnitev zelene kode), »SAME TICKET TWICE«. Steje kot refused,
+    /// NE poveca »in« (vstopnice ne dodamo med lokalne skene). Dogodek se shrani samo, ce je se aktiven.
+    func zabeleziPonovitev(razlog: String, serial: String?, dogodekId: Int?, imetnik: String?, kdaj: Date?) {
+        let dogodek = dogodekId.flatMap { id in aktivni.contains(where: { $0.id == id }) ? id : nil }
+        vpisiZavrnitev(razlog, dogodekId: dogodek, serial: serial, imetnik: imetnik, kdaj: kdaj)
+    }
+
+    /// Za teste: pocaka, da so zavrnjeni skeni na disku (zapis tece locenega opravila).
+    func pocakajZapisZavrnjenih() async { await zavrnjeniShramba.pocakajZapis() }
+
+    /// Za list »Refused scans«: najnovejsi zgoraj, najvec 200.
+    func zavrnjeniZaPrikaz() -> [SkenZavrnjen] {
+        zavrnjeniShramba.zaPrikaz(aktivni: Set(aktivni.map { $0.id }), odKdaj: odKdajZavrnjenih())
     }
 
     private func zabeleziUspeh() {

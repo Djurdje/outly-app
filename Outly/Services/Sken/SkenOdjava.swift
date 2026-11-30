@@ -37,6 +37,7 @@ enum SkenOdjava {
     static func pocisti(disk: SkenDisk = SkenDisk(), predpomnilniki: [URLCache] = [APIPredpomnilnik.predpomnilnik, URLCache.shared],
                         vstopnice: VstopniceShramba = VstopniceShramba()) {
         SkenVrsta.deljena(disk).pocistiPoOdjavi()
+        SkenZavrnjeniShramba.pocistiVse(disk: disk)   // zavrnjeni skeni (imena imetnikov) tudi iz pomnilnika
         disk.pocistiVsePoOdjavi()
         pocistiPredpomnilnik(predpomnilniki)
         vstopnice.pobrisi()

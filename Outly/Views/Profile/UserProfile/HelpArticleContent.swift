@@ -773,7 +773,7 @@ extension HelpArticle {
                 String(localized: "Under Sales, choose By year, By month or By week."),
                 String(localized: "Read Total revenue, Tickets sold, Outly fee and Your payout below."),
                 String(localized: "Open Check activity for clicks on your profile and events, and your Followers."),
-                String(localized: "Under Event performance, tap an event for Door check-in and VIP reservations, or tap View all."),
+                String(localized: "Under Event performance, tap an event for its Analysis and Door check-in, or tap View all."),
             ],
             notes: [
                 String(localized: "Sales shows revenue for the period you choose. Your payout is what is left after fee and refunds."),
@@ -797,7 +797,7 @@ extension HelpArticle {
                 String(localized: "Point the camera at the guest's QR code."),
                 String(localized: "Green WELCOME IN means you let the guest in."),
                 String(localized: "Red means no. Do not let the guest in."),
-                String(localized: "Tap Next for the following guest."),
+                String(localized: "Point the camera at the next guest's QR code. The result disappears by itself."),
             ],
             notes: [
                 String(localized: "Owners, managers and door staff scan with the camera. Owners first switch to their personal profile: Settings > Switch to personal account."),
@@ -805,8 +805,10 @@ extension HelpArticle {
                 String(localized: "Red is for example ALREADY SCANNED, REFUNDED, CANCELLED, NOT PAID or INVALID CODE. A gold bar marks a VIP table, a white bar a guest list guest."),
                 String(localized: "Yellow means the phone can't check the ticket by itself. If you decide to let the guest in, tap Let in; the server checks later and anything wrong appears under Conflicts (triangle, top right)."),
                 String(localized: "Use the flashlight button in dark rooms."),
+                String(localized: "A yellow card with Let in and Skip stays until you tap one of them; other codes are not read until then."),
+                String(localized: "If a guest you already let in shows the same code again (for example a screenshot), the scanner shows SAME TICKET AGAIN in red."),
                 String(localized: "The scanner also works without signal: it downloads the ticket list and sends scans when you are back online. Until the list is downloaded, tickets can only be checked with a connection."),
-                String(localized: "You can also check guests in by hand: Dashboard > event > Check in."),
+                String(localized: "You can also check guests in by hand: Dashboard > event > Door check-in > Check in."),
             ],
             destination: .myClubs,
             related: ["club-team", "club-dashboard", "door"]
@@ -870,7 +872,7 @@ extension HelpArticle {
                 String(localized: "Open the event and go to VIP tables."),
                 String(localized: "Choose Use the venue's layout, Own layout for this event or No VIP tables."),
                 String(localized: "Tap Edit tables and layout to add tables, drag them into place and set seats and price."),
-                String(localized: "To take a phone reservation, go to Dashboard > event > VIP reservations."),
+                String(localized: "To take a phone reservation, go to Profile > My Clubs > your club > Reservations and tap the event."),
                 String(localized: "On a free table, tap Mark as reserved."),
                 String(localized: "Enter the Guest name and a Note, and tap Reserve."),
                 String(localized: "To free the table again, tap Release."),

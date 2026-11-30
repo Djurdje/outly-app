@@ -174,6 +174,8 @@ struct RezervacijeDogodkaView: View {
     @State private var sprostiMizo: VipBusinessTable?
     @State private var delujocaMiza: Int?
     @State private var dejanjeNapaka: String?
+    /// Miza za list »Mark as reserved« (rezervacija po telefonu; lastnik in manager, backend issue #444 C1).
+    @State private var rezervirajMizo: VipBusinessTable?
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -217,6 +219,19 @@ struct RezervacijeDogodkaView: View {
                             }
                         }
                     }
+
+                    // Rezervacijo po telefonu doda lastnik ali manager (strezniku vseeno 403 za druge); po uspehu nova slika iz odgovora.
+                    if smeSprostiti && !vip.prosteMize.isEmpty {
+                        Text("Available")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.7))
+                            .padding(.top, 6)
+                        VStack(spacing: 8) {
+                            ForEach(vip.prosteMize) { m in
+                                vrsticaProste(m)
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 18)
@@ -227,6 +242,11 @@ struct RezervacijeDogodkaView: View {
         .preferredColorScheme(.dark)
         .task { await nalozi() }
         .refreshable { await Task { await nalozi() }.value }
+        .sheet(item: $rezervirajMizo) { m in
+            // 409 (mizo je medtem nekdo kupil): list pokaze napako, seznam se ponovno nalozi.
+            VipHoldSheet(eventId: event.id, miza: m, onDone: { vip = $0; dejanjeNapaka = nil }, onNapaka: { Task { await nalozi() } })
+                .environmentObject(session)
+        }
         .confirmationDialog("Release this reservation?",
                             isPresented: Binding(get: { sprostiMizo != nil }, set: { if !$0 { sprostiMizo = nil } }),
                             titleVisibility: .visible) {
@@ -259,6 +279,39 @@ struct RezervacijeDogodkaView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// Prosta miza + »Mark as reserved« (lastnik, manager).
+    private func vrsticaProste(_ m: VipBusinessTable) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: VipOznaka.miza(m.label))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.white)
+                if m.seats > 0 {
+                    Text("Up to \(m.seats) people")
+                        .font(.system(size: 12))
+                        .foregroundColor(.white.opacity(0.55))
+                }
+            }
+            Spacer(minLength: 8)
+            Button {
+                dejanjeNapaka = nil
+                rezervirajMizo = m
+            } label: {
+                Text("Mark as reserved")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(Color.white.opacity(0.15))
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.05))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: Kartica rezervacije

@@ -5,7 +5,7 @@ import FoundationNetworking
 #endif
 @testable import Outly
 
-// Varnostni pregled 5. 10. 2026: vstopnice brez signala (VstopniceShramba), zadrzek iste kode po »Next« (SkenZadrzek),
+// Varnostni pregled 5. 10. 2026: vstopnice brez signala (VstopniceShramba), pravila ponovnega pojava kode (SkenPrisotnost, SkenPrisotnostTests),
 // odpovedan dogodek na vratih (event_cancelled).
 
 private func vstopnica(id: Int, status: String = "valid", qr: String = "o2.telo.podpis") -> APITicket {
@@ -113,20 +113,26 @@ final class VstopniceShrambaTests: XCTestCase {
     }
 }
 
-final class SkenZadrzekTests: XCTestCase {
-    func testIstaKodaPoNextJeZadrzana3s() {
-        var z = SkenZadrzek()
-        let t0 = Date(timeIntervalSince1970: 1_790_000_000)
-        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0))
-        z.zadrzi("koda", zdaj: t0)
-        XCTAssertTrue(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(2.9)))
-        XCTAssertFalse(z.ignoriraj("druga", zdaj: t0.addingTimeInterval(1)))     // drug gost gre takoj
-        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(3.0)))    // po 3 s spet bere
-        z.zadrzi("koda", zdaj: t0)
-        z.pocisti()
-        XCTAssertFalse(z.ignoriraj("koda", zdaj: t0.addingTimeInterval(1)))
-        z.zadrzi("", zdaj: t0)
-        XCTAssertFalse(z.ignoriraj("", zdaj: t0))
+/// A3v2/A4 (backend issue #444): najdaljsi cas (zelena, 2,5 s) oziroma najkrajsi cas (rdeca, rumena) kartice; A4 ostane do odlocitve vratarja.
+@MainActor
+final class SkenKarticaTrajanjeTests: XCTestCase {
+    func testZelenaNajvec2_5sTudiZOznako() {
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN").trajanjeKartice, 2.5)
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", vip: "VIP · T1").trajanjeKartice, 2.5)
+        XCTAssertEqual(SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN", guestList: "Guest list").trajanjeKartice, 2.5)
+    }
+
+    func testRdecaInRumenaBrezOdlocitve6s() {
+        XCTAssertEqual(SkenPrikaz(barva: .rdece, naslov: "X").trajanjeKartice, 6)
+        XCTAssertEqual(SkenPrikaz(barva: .rumeno, naslov: "X").trajanjeKartice, 6)
+        XCTAssertEqual(SkenPrikaz.iz(SkenSodba(razlog: .manjkaPodatkov), qr: "q").trajanjeKartice, 6)
+    }
+
+    /// Rumena z »Let in« je odlocitev vratarja: ne izgine sama.
+    func testRumenaZLetInOstane() {
+        let p = SkenPrikaz.iz(SkenSodba(razlog: .staraKoda), qr: "q")
+        XCTAssertTrue(p.ponudiVstop)
+        XCTAssertNil(p.trajanjeKartice)
     }
 }
 

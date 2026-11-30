@@ -198,6 +198,7 @@ final class SkenPredpriprava {
         let meja = zdaj.addingTimeInterval(-najvecjaStarostSekunde)
         let mejaBrezDogodka = zdaj.addingTimeInterval(-(najvecjaStarostSekunde + najdaljseOknoSkenaSekunde))
         let vsa = disk.imena().filter { $0.hasSuffix(".json") }
+        SkenZavrnjeniShramba.pocistiStareDatoteke(disk: disk, zdaj: zdaj)   // zavrnjeni skeni: najdlje 24 h (imena imetnikov)
         var kljuci = Set<KljucDogodka>()
         for ime in vsa {
             for predpona in ["seznam-", "meta-", "lokalni-"] where ime.hasPrefix(predpona) {

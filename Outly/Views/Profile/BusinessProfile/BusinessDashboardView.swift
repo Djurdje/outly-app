@@ -11,6 +11,8 @@ struct BusinessDashboardView: View {
     let clubName: String?
     /// Logo kluba za glavo (sredina zaslona). Privzeto prazen -> nadomestna ikona.
     var clubLogoUrl: String = ""
+    /// Vloga klicatelja v tem klubu (owner / manager): odpre analizo dogodka in »Release« (EventTicketsView). Podaja klicatelj po klubu.
+    var smeUrejati: Bool = false
 
     @EnvironmentObject private var session: SessionStore
 
@@ -465,7 +467,7 @@ struct BusinessDashboardView: View {
                     VStack(spacing: 10) {
                         ForEach(s.events) { e in
                             NavigationLink {
-                                EventTicketsView(event: e)
+                                EventTicketsView(event: e, smeUrejati: smeUrejati)
                             } label: {
                                 vrsticaDogodka(e)
                             }
@@ -597,6 +599,15 @@ enum SalesRange: String, CaseIterable {
 @MainActor
 struct EventTicketsView: View {
     let event: BusinessSales.EventSales
+    /// Vloga klicatelja v TEM klubu (owner / manager): analiza, »Mark as reserved« za Release. Podaja klicatelj po klubu (kot
+    /// RezervacijeDogodkaView), ne globalni `session.me.canManageClub`, ki pri vec klubih ne pove vloge v tem klubu.
+    var smeUrejati: Bool = false
+
+    /// Zavihek pod naslovom (backend issue #444 D3v2): analiza (privzeto) ali vrata (vse, kar je bilo doslej).
+    enum Zavihek: Hashable { case analiza, vrata }
+    @State private var zavihek: Zavihek = .analiza
+    /// Fokus iskalnega polja (zavihek »Door check-in«): ob preklopu na »Analysis« se sprosti (tipkovnica ne ostane odprta nad analizo).
+    @FocusState private var iskanjeFokus: Bool
 
     @EnvironmentObject private var session: SessionStore
 
@@ -628,24 +639,50 @@ struct EventTicketsView: View {
     @State private var delujoc: Int?
     /// VIP rezervacije (backend 025). nil = se ni naloženo ali star streznik brez poti -> razdelka ni.
     @State private var vip: BusinessEventVip?
-    /// Rezervacija po telefonu: miza za list "Mark as reserved", miza za potrditev "Release", napaka zadnjega dejanja.
-    @State private var rezervirajMizo: VipBusinessTable?
+    /// Miza za potrditev "Release", napaka zadnjega dejanja. (Dodajanje rezervacije po telefonu je pod Reservations, #444 C2.)
     @State private var sprostiMizo: VipBusinessTable?
     @State private var delujocaMiza: Int?
     @State private var vipNapaka: String?
+    /// Analiza dogodka (#444 D3v2): zadnji uspesno prebrani podatki (ob napaki po uspehu ostanejo), nalaganje in napaka.
+    @State private var analiza: EventAnalytics?
+    @State private var analizaNalaga = false
+    @State private var analizaNapaka: AnalizaNapaka?
+    /// »Try again« je po 503 (zasedeno, timeout) za nekaj sekund onemogocen (Retry-After 5 / 30 s).
+    @State private var analizaPonovi = true
+
+    enum AnalizaNapaka: Equatable {
+        /// 404 / 403: dogodka ali pravice ni (ali starejsi streznik poti nima).
+        case nedostopna
+        /// 503 `analytics_busy` / `analytics_timeout`: poskusi znova cez `cakaj` sekund.
+        case zasedeno(cakaj: Double)
+        case druga(String)
+    }
 
     /// Rezervacijo po telefonu sme dodati/sprostiti samo lastnik in manager; vratar vidi, spreminjati ne more.
-    private var smeUrejatiRezervacije: Bool { session.me?.canManageClub ?? false }
+    private var smeUrejatiRezervacije: Bool { smeUrejati }
 
     private var iskanjeAktivno: Bool { !APIClient.ocistiIskanjeVstopnic(iskanje).isEmpty }
 
-    var body: some View {
+    /// Naslov in preklop »Analysis« | »Door check-in« (v obeh zavihkih na istem mestu).
+    private var glava: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(event.title)
+                .font(.system(size: 26, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.top, 6)
+            Picker("Section", selection: $zavihek) {
+                Text("Analysis").tag(Zavihek.analiza)
+                Text("Door check-in").tag(Zavihek.vrata)
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    /// Zavihek »Door check-in«: vse, kar je bilo doslej (tri stevilke, VIP rezervacije, seznam z iskanjem), nespremenjeno.
+    private var vrataZavihek: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(event.title)
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(.white)
-                    .padding(.top, 6)
+                glava
 
                 HStack(spacing: 14) {
                     stevilka(stevci.map { "\($0.sold)" } ?? "–", "sold")
@@ -839,10 +876,98 @@ struct EventTicketsView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 40)
         }
+    }
+
+    /// Zavihek »Analysis«: skelet med nalaganjem, ob napaki sporocilo + »Try again« (prejsnji podatki ostanejo), 404/403 sporocilo.
+    private var analizaZavihek: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                glava
+                analizaVsebina
+                Spacer(minLength: 20)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 40)
+        }
+    }
+
+    @ViewBuilder
+    private var analizaVsebina: some View {
+        if analizaNapaka == .nedostopna || !smeUrejati {
+            Text("Analysis is not available for this event.")
+                .font(.subheadline)
+                .foregroundColor(.white.opacity(0.6))
+        } else {
+            if let napaka = analizaNapaka {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: sporociloAnalize(napaka))
+                        .font(.subheadline)
+                        .foregroundColor(.red)
+                    Button("Try again") { Task { await naloziAnalizo() } }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.white)
+                        .disabled(analizaNalaga || !analizaPonovi)
+                }
+            }
+            if let analiza {
+                EventAnalysisSection(analiza: analiza)
+            } else if analizaNapaka == nil {
+                analizaSkelet
+            }
+        }
+    }
+
+    /// Mirujoc skelet (brez animacije): kljucne stevilke in graf.
+    private var analizaSkelet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Event analysis")
+                .font(.title3.bold())
+                .foregroundColor(.white)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(0..<4, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.white.opacity(0.06))
+                        .frame(height: 78)
+                }
+            }
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.white.opacity(0.06))
+                .frame(height: 190)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
+    }
+
+    private func sporociloAnalize(_ n: AnalizaNapaka) -> String {
+        switch n {
+        case .nedostopna: return String(localized: "Analysis is not available for this event.")
+        case .zasedeno: return String(localized: "The analysis is busy. Try again in a few seconds.")
+        case .druga(let s): return s
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            // Oba zavihka sta v hierarhiji, da se pomik in stanje drugega ne spremenita ob preklopu.
+            analizaZavihek
+                .opacity(zavihek == .analiza ? 1 : 0)
+                .allowsHitTesting(zavihek == .analiza)
+                .accessibilityHidden(zavihek != .analiza)
+            vrataZavihek
+                .opacity(zavihek == .vrata ? 1 : 0)
+                .allowsHitTesting(zavihek == .vrata)
+                .accessibilityHidden(zavihek != .vrata)
+        }
         .outlyOzadje()
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
+        .onChange(of: zavihek) { _, novi in
+            if novi == .analiza { iskanjeFokus = false }
+        }
         .onAppear { vidno = true }
+        // Analiza (samo owner, manager): enkrat ob prikazu, ne ob vsakem iskanju po seznamu. Tiho: 404 (star backend), 403 in omrezne
+        // napake pomenijo »razdelka ni«; seznam vstopnic zaradi tega ne sme odpovedati. Backend jo predpomni ~60 s.
+        .task { await naloziAnalizo() }
         .onDisappear {
             vidno = false
             osvezitevPoVpisu?.cancel()
@@ -855,10 +980,6 @@ struct EventTicketsView: View {
             }
             nalozeno = true
             await load()
-        }
-        .sheet(item: $rezervirajMizo) { m in
-            VipHoldSheet(eventId: event.id, miza: m, onDone: { vip = $0 }, onNapaka: { Task { await naloziVip() } })
-                .environmentObject(session)
         }
         // presenting: akcija dobi svojo kopijo mize - ne zanasa se na @State, ki ga SwiftUI ob zaprtju lahko pobrise prej.
         .confirmationDialog(
@@ -887,7 +1008,7 @@ struct EventTicketsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    // MARK: - VIP rezervacije (tloris in cene se urejajo na outly.si/app; rezervacijo po telefonu klub doda tu)
+    // MARK: - VIP rezervacije (tloris in cene se urejajo na outly.si/app; rezervacijo po telefonu klub doda pod Reservations, #444 C)
 
     @ViewBuilder
     private var vipRezervacije: some View {
@@ -924,53 +1045,8 @@ struct EventTicketsView: View {
                     Text("No reservations yet")
                         .font(.subheadline).foregroundColor(.white.opacity(0.6))
                 }
-
-                if smeUrejatiRezervacije && !vip.prosteMize.isEmpty {
-                    Text("Available")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
-                        .padding(.top, 6)
-                    VStack(spacing: 8) {
-                        ForEach(vip.prosteMize) { m in
-                            vrsticaProste(m)
-                        }
-                    }
-                }
             }
         }
-    }
-
-    /// Prosta miza + "Mark as reserved" (lastnik, manager).
-    private func vrsticaProste(_ m: VipBusinessTable) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: VipOznaka.miza(m.label))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white)
-                if m.seats > 0 {
-                    Text("Up to \(m.seats) people")
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.55))
-                }
-            }
-            Spacer(minLength: 8)
-            Button {
-                vipNapaka = nil
-                rezervirajMizo = m
-            } label: {
-                Text("Mark as reserved")
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(Color.white.opacity(0.15))
-                    .clipShape(Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     /// Miza, ki jo je klub rezerviral po telefonu: ime gosta, opomba, "Release" (lastnik, manager).
@@ -1084,6 +1160,7 @@ struct EventTicketsView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundColor(.white.opacity(0.5))
             TextField("Search by name, code or serial", text: $iskanje)
+                .focused($iskanjeFokus)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .submitLabel(.search)
@@ -1187,6 +1264,43 @@ struct EventTicketsView: View {
             // Preklic (nova osvezitev po vpisu) ni napaka: razdelek VIP nad seznamom ne sme izginiti, sicer vrstice skocijo pod prstom.
             vip = VrataSeznam.vipPoNapaki(error, prejsnji: vip)
         }
+    }
+
+    private func naloziAnalizo() async {
+        guard smeUrejati, !analizaNalaga else { return }
+        analizaNalaga = true
+        defer { analizaNalaga = false }
+        do {
+            analiza = try await APIClient.shared.fetchEventAnalytics(eventId: event.id, token: session.token)
+            analizaNapaka = nil
+        } catch {
+            // Preklic ni napaka (ostane, kar je ze nalozeno).
+            if error is CancellationError || VrataSeznam.jePreklic(error) { return }
+            let napaka = Self.razvrstiNapakoAnalize(error)
+            analizaNapaka = napaka
+            switch napaka {
+            case .nedostopna:
+                analiza = nil   // 404 / 403: dogodka ni ali pravice ni vec
+            case .zasedeno(let cakaj):
+                analizaPonovi = false
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(cakaj))
+                    analizaPonovi = true
+                }
+            case .druga:
+                break
+            }
+        }
+    }
+
+    /// Napaka klica analize: 404 / 403 = ni na voljo; 503 `analytics_busy` (5 s) in `analytics_timeout` (30 s) = zasedeno (Retry-After
+    /// iz `send()` ni dostopen, zato iz kode v telesu); vse drugo sporocilo.
+    nonisolated static func razvrstiNapakoAnalize(_ napaka: Error) -> AnalizaNapaka {
+        if let a = napaka as? APIError, case let .requestFailed(koda, telo) = a {
+            if koda == 404 || koda == 403 { return .nedostopna }
+            if koda == 503 { return .zasedeno(cakaj: telo.contains("analytics_busy") ? 5 : 30) }
+        }
+        return .druga(napaka.userMessage)
     }
 
     private func sprosti(_ m: VipBusinessTable) async {

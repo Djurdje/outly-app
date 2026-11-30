@@ -3387,3 +3387,271 @@ final class SkenPredpripravaDiskTests: XCTestCase {
         XCTAssertEqual(z.v, ["pripravi-1", "konec-1", "pocisti-1", "pripravi-2", "konec-2"])
     }
 }
+
+// MARK: - Stevca »in« in »refused«, seznam zavrnjenih (backend issue #444 B)
+
+@MainActor
+final class SkenStevciTests: XCTestCase {
+    private var mapa: URL!
+    private let kljuc = Curve25519.Signing.PrivateKey()
+
+    override func setUp() async throws { mapa = Pomoc.zacasnaMapa() }
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: mapa) }
+
+    private func api(vstopnice: [ScanListTicket], dogodki: [SkenDogodek]? = nil) -> LazniApi {
+        let a = LazniApi(kljuc: Pomoc.scanKey(kljuc), seznam: ScanList(eventId: 42, generatedAt: "2026-10-01T20:00:00Z", kid: "kid1", tickets: vstopnice))
+        a.paketOdgovor = { _ in .failure(URLError(.notConnectedToInternet)) }   // brez streznika: odloca telefon
+        if let dogodki { a.dogodkiOdgovor = .success(dogodki) }
+        return a
+    }
+
+    /// Vsaka seja = nov zagon aplikacije: nova vrsta in nova shramba zavrnjenih z istega diska (brez deljenega stanja).
+    private func naredi(_ api: LazniApi) -> SkenSeja {
+        let disk = SkenDisk(mapa: mapa)
+        let s = SkenSeja(klubId: 1, uporabnikId: 7, api: api, disk: disk, deviceId: "naprava-1", vrsta: SkenVrsta(disk: disk),
+                         kljucOdmik: 0, zavrnjeni: SkenZavrnjeniShramba(disk: disk, klub: 1))
+        s.zeton = { "zeton" }
+        return s
+    }
+
+    /// Zapis zavrnjenih tece locenega opravila (zadnji zmaga): pred branjem z diska pocakamo nanj.
+    private func zavrnjeniNaDisku(_ seja: SkenSeja) async -> [SkenZavrnjen] {
+        await seja.pocakajZapisZavrnjenih()
+        return SkenZavrnjeniShramba(disk: SkenDisk(mapa: mapa), klub: 1).zapisi
+    }
+
+    // MARK: »N in«
+
+    func testStevecInStejeIstoVstopnicoEnkrat() {
+        XCTAssertEqual(SkenSeja.stVstopov(uporabljeni: ["a", "b"], lokalni: ["b": Date(), "c": Date()]), 3)   // b je v obeh
+        XCTAssertEqual(SkenSeja.stVstopov(uporabljeni: ["a"], lokalni: [:]), 1)
+        XCTAssertEqual(SkenSeja.stVstopov(uporabljeni: nil, lokalni: ["x": Date(), "y": Date()]), 2)          // brez seznama: samo lokalni
+        XCTAssertEqual(SkenSeja.stVstopov(uporabljeni: [], lokalni: [:]), 0)
+    }
+
+    func testIndeksPoznaUporabljene() {
+        let l = ScanList(eventId: 1, tickets: [ScanListTicket(serial: "AAAA", status: "used"), ScanListTicket(serial: "bbbb"),
+                                                ScanListTicket(serial: "cccc", status: "refunded")])
+        XCTAssertEqual(SkenIndeks(l).uporabljeni, ["aaaa"])
+    }
+
+    /// Vstopnica iz seznama (`used` z drugega telefona) in lokalno spusceni gost: unija, ista vstopnica enkrat. Preziveti mora nov zagon.
+    func testStevecInJeUnijaSeznamaInLokalnihInPrezivi() async {
+        let sa = Pomoc.serial(), sb = Pomoc.serial(), sc = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: sa, status: "used", usedAt: "2026-10-01T20:30:00Z"), ScanListTicket(serial: sb), ScanListTicket(serial: sc)])
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        XCTAssertEqual(seja.sprejeti, 1)                                               // samo sa (drug telefon)
+        let p = await seja.skeniraj(Pomoc.koda(kljuc, serial: sb, event: 42))
+        XCTAssertEqual(p.barva, .zeleno)
+        XCTAssertEqual(seja.sprejeti, 2)                                               // + sb, ta telefon
+        // Seznam se osvezi in zdaj pozna tudi sb kot `used`: se vedno 2 (ni dvojnega stetja).
+        a.nastaviSeznam(ScanList(eventId: 42, generatedAt: "2026-10-01T20:40:00Z", kid: "kid1",
+                                 tickets: [ScanListTicket(serial: sa, status: "used"), ScanListTicket(serial: sb, status: "used"), ScanListTicket(serial: sc)]))
+        await seja.osveziSeznam(42)
+        XCTAssertEqual(seja.sprejeti, 2)
+        // Nov zagon (skener zaprt in odprt): stevec ni nic, ampak isti.
+        let nova = naredi(a)
+        XCTAssertEqual(nova.sprejeti, 0)       // dokler dogodki niso znani, ni aktivnih
+        await nova.naloziDogodke()
+        XCTAssertEqual(nova.sprejeti, 2)
+    }
+
+    // MARK: »N refused« in list
+
+    func testZavrnjeniPrezivijoNovZagonBrezSuroveKode() async {
+        let s1 = Pomoc.serial(), tuj = "https://skrivnost.example/ticket?token=ABC123"
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let qr = Pomoc.koda(kljuc, serial: s1, event: 42)
+        _ = await seja.skeniraj(qr)
+        let drugic = await seja.skeniraj(qr)                // ALREADY SCANNED
+        XCTAssertEqual(drugic.barva, .rdece)
+        _ = await seja.skeniraj(tuj)                        // tuj QR: INVALID CODE brez dogodka
+        XCTAssertEqual(seja.zavrnjeni, 2)
+
+        let z = seja.zavrnjeniZaPrikaz()
+        XCTAssertEqual(z.map { $0.razlog }, ["invalid", "already_used"])   // najnovejsi zgoraj
+        guard z.count == 2 else { return XCTFail("pricakovana 2 zapisa") }
+        XCTAssertNil(z[0].dogodekId)
+        XCTAssertEqual(z[1].dogodekId, 42)
+        XCTAssertEqual(z[1].kratkaKoda, String(s1.prefix(8)).uppercased())
+        XCTAssertEqual(z[1].imetnik, "ana")
+        XCTAssertNotNil(z[1].kdaj)
+        XCTAssertEqual(SkenRazlogZavrnitve.naslov(z[0].razlog), String(localized: "INVALID CODE"))
+        XCTAssertEqual(SkenRazlogZavrnitve.naslov(z[1].razlog), drugic.naslov)   // isti naslov kot na kartici
+
+        await seja.pocakajZapisZavrnjenih()
+        // Na disku ni surove vsebine QR (nobenega dela kode ali URL-ja).
+        let surovo = SkenDisk(mapa: mapa).surovo(SkenDisk.imeZavrnjenih(klub: 1)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        XCTAssertFalse(surovo.isEmpty)
+        XCTAssertFalse(surovo.contains("skrivnost"))
+        XCTAssertFalse(surovo.contains("ABC123"))
+        XCTAssertFalse(surovo.contains("o2."))
+
+        // Nov zagon: rdeca stevilka ostane.
+        let nova = naredi(a)
+        await nova.naloziDogodke()
+        XCTAssertEqual(nova.zavrnjeni, 2)
+        XCTAssertEqual(nova.zavrnjeniZaPrikaz().count, 2)
+    }
+
+    /// Streznik je gosta zavrnil (already_used pri K2): tudi to je zavrnitev na tem telefonu, z uro prvega skena.
+    func testStreznikovaZavrnitevSeZabelezi() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1)])
+        a.paketOdgovor = { v in .success(v.map { ScanBatchResult(clientScanId: $0.clientScanId, serial: $0.serial, result: "already_used", usedAt: "2026-10-01T20:59:00.000Z") }) }
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        _ = await seja.skeniraj(Pomoc.koda(kljuc, serial: s1, event: 42))
+        XCTAssertEqual(seja.zavrnjeni, 1)
+        XCTAssertEqual(seja.sprejeti, 0)
+        let z = await zavrnjeniNaDisku(seja)
+        XCTAssertEqual(z.first?.razlog, "already_used")
+        XCTAssertEqual(z.first?.kdaj, SkenCas.razcleni("2026-10-01T20:59:00.000Z"))
+    }
+
+    /// Zapis se pobrise, ko dogodek zapusti okno (+6 h po koncu): stevilka in datoteka.
+    func testZavrnjeniGredoStranKoDogodekZapustiOkno() async {
+        let t0 = Pomoc.sedajNaSekundo()
+        let ura = TestnaUra(t0)
+        let dogodek = Pomoc.dogodek(42, zacetek: t0.addingTimeInterval(-3600), konec: t0.addingTimeInterval(3600))
+        let a = api(vstopnice: [], dogodki: [dogodek])
+        let seja = naredi(a)
+        seja.ura = { ura.zdaj }
+        await seja.naloziDogodke()
+        _ = await seja.skeniraj("smeti")
+        _ = await seja.skeniraj(Pomoc.koda(kljuc, serial: Pomoc.serial(), event: 999))   // drug dan
+        XCTAssertEqual(seja.zavrnjeni, 2)
+        ura.zdaj = t0.addingTimeInterval(3600 + 6 * 3600 + 1)                              // okno zaprto
+        seja.uskladiAktivne()
+        XCTAssertTrue(seja.aktivni.isEmpty)
+        XCTAssertEqual(seja.zavrnjeni, 0)
+        let naDisku = await zavrnjeniNaDisku(seja)
+        XCTAssertTrue(naDisku.isEmpty)
+    }
+
+    /// Hladen zagon: seznam dogodkov se ni prebran -> samo pravilo 24 h, nic se ne pobrise po nepotrebnem.
+    func testZavrnjeniNeIzginejoPredPrebranimiDogodki() async {
+        let a = api(vstopnice: [], dogodki: [Pomoc.aktivenDogodek(42)])
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        _ = await seja.skeniraj("smeti")
+        XCTAssertEqual(seja.zavrnjeni, 1)
+        await seja.pocakajZapisZavrnjenih()
+        let nova = naredi(a)    // dogodkov se ni
+        XCTAssertEqual(nova.zavrnjeniZaPrikaz().count, 0)   // brez aktivnih dogodkov se ne kaze
+        let naDisku = await zavrnjeniNaDisku(nova)
+        XCTAssertEqual(naDisku.count, 1)                     // a na disku ostane
+        await nova.naloziDogodke()
+        XCTAssertEqual(nova.zavrnjeni, 1)
+    }
+
+    /// Ime imetnika je podatek kluba: ob odjavi zapis zavrnjenih izgine - tudi iz DELJENE shrambe (privzeta za SkenSeja), ne samo iz
+    /// vbrizgane - in pocaka na zapis v teku, da datoteke ne obudi.
+    func testZavrnjeniGredoStranObOdjaviTudiDeljena() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
+        let disk = SkenDisk(mapa: mapa)
+        // Seja BREZ vbrizgane shrambe: uporabi SkenZavrnjeniShramba.deljena(disk:klub:).
+        let seja = SkenSeja(klubId: 1, uporabnikId: 7, api: a, disk: disk, deviceId: "naprava-1", vrsta: SkenVrsta(disk: disk), kljucOdmik: 0)
+        seja.zeton = { "zeton" }
+        await seja.naloziDogodke()
+        let qr = Pomoc.koda(kljuc, serial: s1, event: 42)
+        _ = await seja.skeniraj(qr)
+        _ = await seja.skeniraj(qr)
+        await seja.pocakajZapisZavrnjenih()
+        let deljena = SkenZavrnjeniShramba.deljena(disk: disk, klub: 1)
+        XCTAssertEqual(deljena.zapisi.first?.imetnik, "ana", "seja je pisala v deljeno shrambo")
+        XCTAssertNotNil(disk.surovo(SkenDisk.imeZavrnjenih(klub: 1)))
+        // Odjava: SkenOdjava.pocisti (pomnilnik deljene shrambe + datoteke), nato pocakamo na koncno brisanje.
+        SkenOdjava.pocisti(disk: disk, predpomnilniki: [], vstopnice: VstopniceShramba(mapa: mapa.appendingPathComponent("Vstopnice", isDirectory: true)))
+        await SkenZavrnjeniShramba.pocistiVse(disk: disk).value
+        XCTAssertTrue(deljena.zapisi.isEmpty, "deljena shramba je prazna")
+        XCTAssertNil(disk.surovo(SkenDisk.imeZavrnjenih(klub: 1)), "datoteka je izbrisana")
+    }
+
+    // MARK: Popravki po pregledu (outly-app#143)
+
+    /// Odvzem dostopa (403 »Forbidden.« na hitri poti): zapis »NO ACCESS« je brez serial-a in imena imetnika (S2).
+    func testPoOdvzemuDostopaZapisNimaImenaInSerialaNaDisku() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana-skrivna")])
+        a.paketOdgovor = { _ in .failure(APIError.requestFailed(403, "Forbidden.")) }
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let p = await seja.skeniraj(Pomoc.koda(kljuc, serial: s1, event: 42))
+        XCTAssertEqual(p.naslov, String(localized: "NO ACCESS"))
+        await seja.pocakajZapisZavrnjenih()
+        let surovo = SkenDisk(mapa: mapa).surovo(SkenDisk.imeZavrnjenih(klub: 1)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        XCTAssertFalse(surovo.isEmpty, "zapis NO ACCESS mora obstajati")
+        XCTAssertFalse(surovo.contains("ana-skrivna"))
+        XCTAssertFalse(surovo.contains(s1))
+        // Po odvzemu dostopa ni aktivnih dogodkov (seznami so pobrisani), zato se zapis brez dogodka ne steje v rdeci stevilki.
+        XCTAssertTrue(seja.aktivni.isEmpty)
+    }
+
+    /// SAME TICKET AGAIN / TWICE: steje kot refused, NE poveca »in«, brez motorja (backend issue #444 A v2, T1).
+    func testPonovitevSteteKotRefusedBrezVstopa() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let p = await seja.skeniraj(Pomoc.koda(kljuc, serial: s1, event: 42))
+        XCTAssertEqual(p.barva, .zeleno)
+        XCTAssertEqual(p.serial, s1)
+        XCTAssertEqual(p.dogodekId, 42)
+        XCTAssertEqual(p.imetnik, "ana")
+        let paketov = a.paketi.count
+        XCTAssertEqual(seja.sprejeti, 1)
+        XCTAssertEqual(seja.zavrnjeni, 0)
+        seja.zabeleziPonovitev(razlog: "same_again", serial: p.serial, dogodekId: p.dogodekId, imetnik: p.imetnik, kdaj: Date())
+        seja.zabeleziPonovitev(razlog: "same_twice", serial: nil, dogodekId: 42, imetnik: nil, kdaj: nil)
+        XCTAssertEqual(seja.zavrnjeni, 2)
+        XCTAssertEqual(seja.sprejeti, 1, "»in« se ne poveca")
+        XCTAssertEqual(a.paketi.count, paketov, "motor/streznik se ne poklice")
+        let z = seja.zavrnjeniZaPrikaz()
+        XCTAssertEqual(z.map { $0.razlog }, ["same_twice", "same_again"])
+        XCTAssertEqual(SkenRazlogZavrnitve.naslov("same_again"), String(localized: "SAME TICKET AGAIN"))
+        XCTAssertEqual(SkenRazlogZavrnitve.naslov("same_twice"), String(localized: "SAME TICKET TWICE"))
+    }
+
+    /// qa N-e: rezultat stare kode v1 prek POST /scan nosi serial, dogodek in ime imetnika (SAME TICKET AGAIN in »Last let in« imata podatke).
+    func testSpletniSkenV1NosiSerialDogodekInIme() async {
+        let s1 = Pomoc.serial()
+        let a = api(vstopnice: [ScanListTicket(serial: s1, holderUsername: "ana")])
+        a.spletniOdgovor = .success(ScanResult(result: "ok", message: "Welcome", usedAt: nil))
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let p = await seja.skeniraj(Pomoc.kodaV1(serial: s1, event: 42))
+        XCTAssertEqual(p.barva, .zeleno)
+        XCTAssertEqual(p.serial, s1)
+        XCTAssertEqual(p.dogodekId, 42)
+        XCTAssertEqual(p.imetnik, "ana")
+    }
+
+    /// Ena deljena shramba na klub in mapo (skener in priprava v ozadju si ne prepisujeta datoteke).
+    func testShrambaJeDeljenaPoKlubu() {
+        let disk = SkenDisk(mapa: mapa)
+        XCTAssertTrue(SkenZavrnjeniShramba.deljena(disk: disk, klub: 1) === SkenZavrnjeniShramba.deljena(disk: disk, klub: 1))
+        XCTAssertFalse(SkenZavrnjeniShramba.deljena(disk: disk, klub: 1) === SkenZavrnjeniShramba.deljena(disk: disk, klub: 2))
+    }
+
+    /// qa N2: odgovor POST /business/tickets/scan (stara koda) - isti naslov na seznamu kot na kartici (SkenPrikaz.iz(_ r: ScanResult)).
+    func testSpletniSkenImaNaSeznamuIstiNaslovKotKartica() async {
+        for rezultat in ["already_used", "wrong_club", "unknown", "unpaid", "not_today", "event_cancelled", "payment_disputed", "void", "refunded", "invalid", "transferred", "nekaj_novega"] {
+            let kartica = SkenPrikaz.iz(ScanResult(result: rezultat, message: "x", usedAt: nil)).naslov
+            XCTAssertEqual(SkenRazlogZavrnitve.naslov(SkenRazlogZavrnitve.izSpletnega(rezultat)), kartica, "rezultat \(rezultat)")
+        }
+        // In ob pravem sken: stara koda, streznik odgovori »void« -> kartica REFUSED, seznam REFUSED.
+        let a = api(vstopnice: [])
+        a.spletniOdgovor = .success(ScanResult(result: "void", message: "Void", usedAt: nil))
+        let seja = naredi(a)
+        await seja.naloziDogodke()
+        let p = await seja.skeniraj(Pomoc.kodaV1(serial: Pomoc.serial(), event: 42))
+        XCTAssertEqual(p.naslov, String(localized: "REFUSED"))
+        XCTAssertEqual(seja.zavrnjeniZaPrikaz().first.map { SkenRazlogZavrnitve.naslov($0.razlog) }, p.naslov)
+    }
+
+}

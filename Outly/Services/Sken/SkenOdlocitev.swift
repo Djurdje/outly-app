@@ -8,10 +8,14 @@ import Foundation
 struct SkenIndeks {
     let vstopnice: [String: ScanListTicket]
     let prenesene: Set<String>
+    /// Serial-i vstopnic s statusom `used` (z vseh telefonov in spleta, ob casu prenosa). Izracunano ob gradnji indeksa (izven glavne
+    /// niti), da stevec »N in« ne racuna cez cel seznam ob vsakem skenu (#444 B1).
+    let uporabljeni: Set<String>
 
     init(_ seznam: ScanList) {
         vstopnice = Dictionary(seznam.tickets.map { ($0.serial.lowercased(), $0) }, uniquingKeysWith: { prvi, _ in prvi })
         prenesene = Set(seznam.transferredSerials.map { $0.lowercased() })
+        uporabljeni = Set(seznam.tickets.filter { $0.status == "used" }.map { $0.serial.lowercased() })
     }
 }
 
