@@ -807,7 +807,8 @@ final class SkenSeja: ObservableObject {
             var p = SkenPrikaz.iz(r)
             p.serial = sodba.serial
             p.dogodekId = sodba.dogodekId ?? d.id
-            p.imetnik = sodba.vstopnica?.holderUsername
+            // Sodba za kodo v1 vstopnice ne nosi (podpisa ni mogoce preveriti): ime iz seznama dogodka po serialu iz kode.
+            p.imetnik = sodba.vstopnica?.holderUsername ?? sodba.serial.flatMap { stanja[d.id]?.indeks?.vstopnice[$0]?.holderUsername }
             return p
         case .failure(let napaka)?:
             if await jeOdvzemDostopa(napaka, poskusiPoslati: false) {
