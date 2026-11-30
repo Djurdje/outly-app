@@ -256,9 +256,13 @@ final class SkenPrisotnost {
     /// obdelovala, obdrzi vrzeli, nabrane med obdelavo; koda iz druge odlocitve (npr. rocni »Let in« po rumeni) izracuna vrzel na novo.
     private func odloci(_ koda: String, barva: Barva, zdaj: Date, spremeni: (inout Zapis) -> Void) {
         var z = zapisi[koda] ?? Zapis(odlocenoOb: zdaj, barva: barva, zadnjiPojav: zdaj, zadnjiPoskus: zdaj)
-        if z.barva != .vObdelavi {
+        // Ocena ob TRENUTKU odlocitve iz pravega zadnjega pojava: ce je bila koda vidna manj kot 0,3 s nazaj, je to ista predstavitev (vrzeli
+        // med obdelavo se ne prenesejo); sicer veljajo vrzeli, nabrane med obdelavo, in vrzel do odlocitve (>= 0,8 s = odsotna = vrnitev).
+        let nedavno = zdaj.timeIntervalSince(z.zadnjiPojav) + 0.001 < Self.vrzelPo
+        if nedavno || z.barva != .vObdelavi {
             z.vrzel = false
             z.cakaVrnitev = false
+            z.vKadruPokazano = false
         }
         Self.uporabiPresledek(&z, zdaj: zdaj)
         z.odlocenoOb = zdaj
@@ -345,6 +349,12 @@ final class SkenPrisotnost {
     }
 
     func namigVeljaDo(_ zdaj: Date) -> Bool { zdaj < namigDo }
+
+    /// Je bil v zadnjih 0,8 s okvir z dvema kopijama te kode (TWICE)? »Let in« je takrat zavrnjen (posnetek na posnetku).
+    func jeBilDvojniOkvir(_ koda: String?, zdaj: Date) -> Bool {
+        guard let koda, dvakratKoda == koda else { return false }
+        return zdaj.timeIntervalSince(dvakratZadnji) < Self.odsotnaPo
+    }
 
     // MARK: Spomin
 

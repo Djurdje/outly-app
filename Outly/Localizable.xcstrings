@@ -17315,17 +17315,6 @@
         }
       }
     },
-    "You can also check guests in by hand: Dashboard > event > Check in.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Goste lahko prijaviš tudi ročno: Pregled > dogodek > Prijavi vstop."
-          }
-        }
-      }
-    },
     "Invite people to your club's team and choose what each can do.": {
       "extractionState": "manual",
       "localizations": {
@@ -19071,6 +19060,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pokaži kodo znova"
+          }
+        }
+      }
+    },
+    "You can also check guests in by hand: Dashboard > event > Door check-in > Check in.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goste lahko prijaviš tudi ročno: Pregled > dogodek > Vstop pri vratih > Prijavi vstop."
           }
         }
       }

@@ -504,6 +504,56 @@ final class SkenPrisotnostTests: XCTestCase {
         XCTAssertNotNil(pokazano(p.okvir(["Q", "Q"], zdaj: t(6), dovoli: false, obvestila: true)), "TWICE se pokaze")
     }
 
+    // MARK: Zadnji krog (N1, N2, N3)
+
+    /// N1: koda odsotna od 0,3 do 1,3 s med preverjanjem (odlocitev ob 2,0 s), spet vidna od 1,3 s -> ob odlocitvi je koda prisotna (< 0,3 s od zadnjega
+    /// pojava): vrzeli iz casa obdelave se ne prenesejo; v istem okvirju ni rdece ali rumene.
+    func testN1_VrzelMedObdelavoSeNePrenese() {
+        let p = SkenPrisotnost()
+        XCTAssertTrue(jeSkeniraj(p.okvir(["X"], zdaj: t(0)), "X"))
+        drzi(p, "X", od: 0.1, do: 0.3)
+        drzi(p, "X", od: 1.3, do: 2.0)   // spet vidna od 1,3 s do odlocitve ob 2,0 s
+        p.zelena("X", zdaj: t(2.0), imetnik: "ana", serial: "s", dogodekId: 1)
+        XCTAssertTrue(p.jePrisotna("X", zdaj: t(2.0)))
+        let u = p.okvir(["X"], zdaj: t(2.05))
+        XCTAssertEqual(u, .nic, "ista predstavitev: brez rdece in rumene, \(u)")
+        XCTAssertEqual(p.okvir(["X"], zdaj: t(2.1)), .nic)
+        let k = SkenPrikaz(barva: .zeleno, naslov: "WELCOME IN")
+        XCTAssertFalse(p.karticaPotekla(k, koda: "X", odlocenoOb: t(2.0), zdaj: t(2.2)))
+    }
+
+    /// T16 ostane: zadnji pojav 0,3 s, odlocitev 1,2 s (0,9 s nazaj) -> naslednji pojav je RDECA (testT16_… zgoraj); tu se vrzel 0,5 s (0,3 s do 0,8 s):
+    /// odlocitev po zadnjem pojavu 0,5 s nazaj -> naslednji pojav je rumena (vrzel), ne zelena brez obvestila.
+    func testN1b_VrzelTikPredOdlocitvijoDaRumeno() {
+        let p = SkenPrisotnost()
+        XCTAssertTrue(jeSkeniraj(p.okvir(["X"], zdaj: t(0)), "X"))
+        drzi(p, "X", od: 0.1, do: 0.3)
+        p.zelena("X", zdaj: t(0.8), imetnik: "ana", serial: "s", dogodekId: 1)   // zadnji pojav 0,5 s nazaj
+        XCTAssertEqual(pokazano(p.okvir(["X"], zdaj: t(0.85)))?.prikaz.naslov, "SAME TICKET STILL IN FRAME")
+    }
+
+    /// N2: med »Checking…« (obvestila izklopljena) se vrnitev ne izvede; takoj po odlocitvi se.
+    func testN2_MedObdelavoBrezObvestilVrnitevPocaka() {
+        let p = SkenPrisotnost()
+        zelena(p, "X", ob: 0)
+        drzi(p, "X", od: 0.1, do: 0.3)
+        XCTAssertTrue(jeSkeniraj(p.okvir(["Y"], zdaj: t(2.0)), "Y"))      // Y se obdeluje
+        XCTAssertEqual(p.okvir(["X"], zdaj: t(2.1), dovoli: false, obvestila: false), .nic, "vrnitev med obdelavo pocaka")
+        XCTAssertEqual(p.okvir(["X"], zdaj: t(2.2), dovoli: false, obvestila: false), .nic)
+        p.zelena("Y", zdaj: t(2.3), imetnik: nil, serial: "y", dogodekId: 1)
+        XCTAssertEqual(pokazano(p.okvir(["X"], zdaj: t(2.4)))?.prikaz.naslov, "SAME TICKET AGAIN", "takoj po odlocitvi")
+    }
+
+    /// N3: »Let in« je zavrnjen, ce je bil v zadnjih 0,8 s okvir z dvema kopijama iste kode.
+    func testN3_LetInPoDvojnemOkvirju() {
+        let p = SkenPrisotnost()
+        XCTAssertNotNil(pokazano(p.okvir(["X", "X"], zdaj: t(0))))
+        XCTAssertTrue(p.jeBilDvojniOkvir("X", zdaj: t(0.5)))
+        XCTAssertFalse(p.jeBilDvojniOkvir("X", zdaj: t(0.9)))
+        XCTAssertFalse(p.jeBilDvojniOkvir("Y", zdaj: t(0.1)))
+        XCTAssertFalse(p.jeBilDvojniOkvir(nil, zdaj: t(0.1)))
+    }
+
     func testPocisti() {
         let p = SkenPrisotnost()
         zelena(p, "X", ob: 0)

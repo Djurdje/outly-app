@@ -128,7 +128,7 @@ struct QRScannerView: View {
                             titleVisibility: .visible) {
             Button("Let in") {
                 // »Let in« deluje samo, dokler je koda v kadru (prisotnost se med dialogom osvezuje): ce je gost odsel, se ne zgodi nic.
-                if let qr = zaPotrditev, prisotnost.jePrisotna(qr, zdaj: Date()) {
+                if let qr = zaPotrditev, prisotnost.jePrisotna(qr, zdaj: Date()), !prisotnost.jeBilDvojniOkvir(qr, zdaj: Date()) {
                     let p = seja.spustiRocno(qr: qr)
                     // Rocni »Let in« je zelena odlocitev (vrnitev kode = SAME TICKET AGAIN); rdeca (ze skenirano ...) je rdeca.
                     let zdaj = Date()
@@ -546,7 +546,7 @@ struct QRScannerView: View {
             // kartice v kadru (sicer onemogocen z namigom »Show the code again«); na kartici »Shown N s ago«.
             if p.ponudiVstop {
                 TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-                    let prisotna = prisotnost.jePrisotna(p.qr, zdaj: ctx.date)
+                    let prisotna = prisotnost.jePrisotna(p.qr, zdaj: ctx.date) && !prisotnost.jeBilDvojniOkvir(p.qr, zdaj: ctx.date)
                     VStack(spacing: 8) {
                         HStack(spacing: 8) {
                             if let staro = SkenPrikaz.staroPred(k.ob, zdaj: ctx.date) {
@@ -674,8 +674,9 @@ struct QRScannerView: View {
         // vratarja, dokler je odprta, druge kode ne gredo skozi (A4); med listom, »Conflicts« in dialogom je odlocanje ustavljeno (S4).
         // Prisotnost se osvezuje VEDNO (zato `dovoli` in ne guard pred klicem): sicer bi prisotna koda izgledala odsotna.
         let dovoli = !obdelava && kartica?.prikaz.ponudiVstop != true && !pauzirano
-        // Obvestila (vrnitve, TWICE, STILL IN FRAME) tecejo tudi med kartico »Let in« in med obdelavo; med listom/dialogom ne (se ne bi videla).
-        switch prisotnost.okvir(koda, zdaj: zdaj, dovoli: dovoli, obvestila: !pauzirano) {
+        // Obvestila (vrnitve, TWICE, STILL IN FRAME) tecejo tudi med kartico »Let in«; med »Checking…« (obdelava), listom in dialogom ne:
+        // vrnitev pocaka in se izvede takoj po odlocitvi (kartica obdelave bi jo prekrila, rezultat motorja pa bi jo prepisal).
+        switch prisotnost.okvir(koda, zdaj: zdaj, dovoli: dovoli, obvestila: !pauzirano && !obdelava) {
         case .nic:
             return
         case .namig:
@@ -706,7 +707,12 @@ struct QRScannerView: View {
                 case .rdece: prisotnost.rdecaOdlocitev(k, zdaj: ob, prikaz: p)
                 case .rumeno: prisotnost.rumena(k, zdaj: ob)
                 }
-                pokazi(p, koda: k)
+                // Rezultat motorja ne sme zamenjati rdece kartice, mlajse od 2 s (npr. vrnitev, ki je tekla tik pred koncem obdelave).
+                if let t = kartica, t.prikaz.barva == .rdece, t.prikaz.vrsta == .navadna, Date().timeIntervalSince(t.ob) < SkenPrisotnost.blokada {
+                    dodajVrstico(p)
+                } else {
+                    pokazi(p, koda: k)
+                }
                 haptika(p.barva)
                 napovejRezultat(p)
             }

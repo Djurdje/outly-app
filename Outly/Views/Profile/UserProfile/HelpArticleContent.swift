@@ -808,7 +808,7 @@ extension HelpArticle {
                 String(localized: "A yellow card with Let in and Skip stays until you tap one of them; other codes are not read until then."),
                 String(localized: "If a guest you already let in shows the same code again (for example a screenshot), the scanner shows SAME TICKET AGAIN in red."),
                 String(localized: "The scanner also works without signal: it downloads the ticket list and sends scans when you are back online. Until the list is downloaded, tickets can only be checked with a connection."),
-                String(localized: "You can also check guests in by hand: Dashboard > event > Check in."),
+                String(localized: "You can also check guests in by hand: Dashboard > event > Door check-in > Check in."),
             ],
             destination: .myClubs,
             related: ["club-team", "club-dashboard", "door"]
