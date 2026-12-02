@@ -109,7 +109,8 @@ struct StaffScansView: View {
     private func scanningText(_ e: StaffScans.EventScans) -> Text? {
         guard let first = e.firstScanDate, let last = e.lastScanDate else { return nil }
         let start = first.formatted(date: .omitted, time: .shortened)
-        let minutes = Int(last.timeIntervalSince(first) / 60)
+        // Minute odrezane tako kot prikazana ura (22:14:50 -> 03:40:10 = 5 h 26 min), ne iz tocne razlike sekund.
+        let minutes = Int((last.timeIntervalSince1970 / 60).rounded(.down)) - Int((first.timeIntervalSince1970 / 60).rounded(.down))
         guard minutes >= 1 else { return Text("Scanning \(start)") }
         let end = last.formatted(date: .omitted, time: .shortened)
         return Text("Scanning \(start) – \(end) · \(Self.trajanje(minutes: minutes))")
