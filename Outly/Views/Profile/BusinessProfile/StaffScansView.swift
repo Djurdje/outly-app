@@ -83,6 +83,11 @@ struct StaffScansView: View {
                 Text(datum(e.startDate))
                     .font(.caption)
                     .foregroundColor(.white.opacity(0.55))
+                if let scanning = scanningText(e) {
+                    scanning
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.55))
+                }
             }
             Spacer()
             Text("\(e.scans)")
@@ -97,6 +102,26 @@ struct StaffScansView: View {
     private func datum(_ d: Date?) -> String {
         guard let d else { return "" }
         return d.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    /// "Scanning 22:14 – 03:40 · 5 h 26 min"; en sken ali razlika < 1 min: samo zacetek;
+    /// manjka ali se ne razclenita cas: nil (vrstice ni).
+    private func scanningText(_ e: StaffScans.EventScans) -> Text? {
+        guard let first = e.firstScanDate, let last = e.lastScanDate else { return nil }
+        let start = first.formatted(date: .omitted, time: .shortened)
+        let minutes = Int(last.timeIntervalSince(first) / 60)
+        guard minutes >= 1 else { return Text("Scanning \(start)") }
+        let end = last.formatted(date: .omitted, time: .shortened)
+        return Text("Scanning \(start) – \(end) · \(Self.trajanje(minutes: minutes))")
+    }
+
+    /// 326 -> "5 h 26 min", 26 -> "26 min", 300 -> "5 h".
+    private static func trajanje(minutes: Int) -> String {
+        let h = minutes / 60
+        let m = minutes % 60
+        if h == 0 { return "\(m) min" }
+        if m == 0 { return "\(h) h" }
+        return "\(h) h \(m) min"
     }
 
     private func load() async {

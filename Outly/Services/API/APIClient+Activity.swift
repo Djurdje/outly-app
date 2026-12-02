@@ -89,9 +89,14 @@ struct StaffScans: Decodable {
         /// Slika za majhne prikaze: majhen banner, sicer velik.
         var posterSmallUrl: String { posterCardUrl.isEmpty ? posterUrl : posterCardUrl }
         let scans: Int
+        /// Cas prvega in zadnjega skena te osebe na dogodku (ISO 8601). Star backend ju ne vrne -> "".
+        let firstScanAt: String
+        let lastScanAt: String
 
         enum CodingKeys: String, CodingKey {
             case id, title, scans
+            case firstScanAt = "first_scan_at"
+            case lastScanAt = "last_scan_at"
             case startAt = "start_at"
             case posterUrl = "poster_url"
             case posterCardUrl = "poster_card_url"
@@ -105,9 +110,13 @@ struct StaffScans: Decodable {
             posterUrl = try c.decodeIfPresent(String.self, forKey: .posterUrl) ?? ""
             posterCardUrl = try c.decodeIfPresent(String.self, forKey: .posterCardUrl) ?? ""
             scans = try c.decodeIfPresent(Int.self, forKey: .scans) ?? 0
+            firstScanAt = try c.decodeIfPresent(String.self, forKey: .firstScanAt) ?? ""
+            lastScanAt = try c.decodeIfPresent(String.self, forKey: .lastScanAt) ?? ""
         }
 
         var startDate: Date? { DateParsing.parseBackendDate(startAt) }
+        var firstScanDate: Date? { DateParsing.parseBackendDate(firstScanAt) }
+        var lastScanDate: Date? { DateParsing.parseBackendDate(lastScanAt) }
     }
 
     let events: [EventScans]

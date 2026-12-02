@@ -12996,6 +12996,28 @@
         }
       }
     },
+    "Scanning %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skeniranje %@"
+          }
+        }
+      }
+    },
+    "Scanning %@ – %@ · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skeniranje %@ – %@ · %@"
+          }
+        }
+      }
+    },
     "Scanning opens %lld hours before the event starts.": {
       "extractionState": "manual",
       "localizations": {
