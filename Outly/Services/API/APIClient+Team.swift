@@ -122,7 +122,7 @@ extension APIClient {
         return try decode(TeamResponse.self, from: data)
     }
 
-    /// Poslje VABILO (role: "manager", "doorman" ali "bartender"). Uporabnik mora ze imeti Outly racun
+    /// Poslje VABILO (role: "manager" ali "doorman"; "bartender" streznik zavrne, 4. 12. 2026). Uporabnik mora ze imeti Outly racun
     /// (sicer 404 no_account); 409 already_invited, ce vabilo ze caka.
     func addTeamMember(token: String, email: String, role: String) async throws -> TeamResponse {
         let data = try await send(path: "business/team", method: "POST", token: token,

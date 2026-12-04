@@ -40,7 +40,6 @@ struct NotificationsView: View {
                     vrsticaVsebine(ikona: "ticket", besedilo: Text("A ticket someone sent you"))
                     vrsticaVsebine(ikona: "calendar", besedilo: Text("New events from clubs you follow"))
                     vrsticaVsebine(ikona: "person.badge.plus", besedilo: Text("Invitations to a guest list"))
-                    vrsticaVsebine(ikona: "wineglass", besedilo: Text("Table service requests, for club staff"))
                 }
 
                 Text("Sign-up and password codes always arrive by email.")

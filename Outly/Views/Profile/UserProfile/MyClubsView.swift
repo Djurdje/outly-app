@@ -309,7 +309,7 @@ struct MyClubsView: View {
 
 /// Klub, v katerem delam (Figma 382:897 "My clubs profile club"): glava kluba,
 /// vrstice Create event / View events / Scan ticket in spodaj izstop iz ekipe.
-/// Vratar vidi samo skener, natakar samo Table service (streznik ostalo zavrne s 403).
+/// Vratar vidi skener in Reservations (samo branje); streznik ostalo zavrne s 403.
 @MainActor
 struct MyClubDetailView: View {
     let clubId: Int
@@ -381,14 +381,6 @@ struct MyClubDetailView: View {
                             }
                             .buttonStyle(.plain)
 
-                            // Kdo je rezerviral katero VIP mizo (owner, manager; vratar rezervacije vidi v seznamu vstopnic dogodka).
-                            NavigationLink {
-                                RezervacijeDogodkiView(smeSprostiti: canManage)
-                            } label: {
-                                OutlyMenuRowButton(icon: "table.furniture", title: "Reservations")
-                            }
-                            .buttonStyle(.plain)
-
                             // Ekipo (migracija 009) ureja lastnik in manager, isto kot canManage.
                             NavigationLink {
                                 TeamView(clubName: club?.name)
@@ -398,22 +390,20 @@ struct MyClubDetailView: View {
                             .buttonStyle(.plain)
                         }
 
-                        // Skener: owner, manager, doorman (natakar ga ne vidi).
+                        // Rezervacije miz: owner, manager in vratar; vratar samo bere (gumbi za dodajanje/sprostitev so za smeSprostiti).
+                        // Skener: owner, manager, doorman. Clan z vlogo bartender (odstranjena 4. 12. 2026) nima vnosov.
                         if role != "bartender" {
+                            NavigationLink {
+                                RezervacijeDogodkiView(smeSprostiti: canManage)
+                            } label: {
+                                OutlyMenuRowButton(icon: "table.furniture", title: "Reservations")
+                            }
+                            .buttonStyle(.plain)
+
                             NavigationLink {
                                 QRScannerView(clubId: clubId)
                             } label: {
                                 OutlyMenuRowButton(icon: "qrcode.viewfinder", title: "Scan ticket")
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        // Strezba VIP miz: owner, manager, bartender (vratar je ne vidi).
-                        if TableServiceView.smeVideti(role: role) {
-                            NavigationLink {
-                                TableServiceView(clubId: clubId, clubName: club?.name ?? ime)
-                            } label: {
-                                OutlyMenuRowButton(icon: "wineglass", title: "Table service")
                             }
                             .buttonStyle(.plain)
                         }

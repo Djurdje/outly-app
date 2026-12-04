@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ekipa kluba: lastnik + managerji + vratarji + natakarji (GET /business/team) + cakajoca vabila.
+/// Ekipa kluba: lastnik + managerji + vratarji (+ stari natakarji, vloga odstranjena 4. 12. 2026) (GET /business/team) + cakajoca vabila.
 /// Lastnik vabi in odstranjuje vse; manager samo vratarje. Vratar tega zaslona ne vidi.
 /// Od 13. 9. (migracija 013) dodajanje poslje VABILO: clan nastane, ko ga
 /// povabljeni sprejme v aplikaciji (My clubs -> zvonec). Povabljeni mora ze imeti Outly racun.
@@ -271,9 +271,7 @@ struct TeamView: View {
             vloga(icon: "person.text.rectangle", title: "Manager",
                   text: "Events, sales, club page and door staff. Can't add other managers.")
             vloga(icon: "qrcode.viewfinder", title: "Door staff",
-                  text: "Scans tickets at the door. Nothing else.")
-            vloga(icon: "wineglass", title: "Bartender",
-                  text: "Sees VIP tables to serve and marks them delivered. No guest details.")
+                  text: "Scans tickets at the door and sees table reservations. Nothing else.")
         }
         .padding(.top, 10)
     }
@@ -392,8 +390,6 @@ struct AddTeamMemberView: View {
                         }
                         izbira(value: "doorman", icon: "qrcode.viewfinder", title: "Door staff",
                                text: "Scans tickets at the door.")
-                        izbira(value: "bartender", icon: "wineglass", title: "Bartender",
-                               text: "Serves VIP tables and marks them delivered.")
                     }
 
                     if let errorMessage {

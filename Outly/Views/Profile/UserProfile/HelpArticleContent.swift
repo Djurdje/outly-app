@@ -485,7 +485,7 @@ extension HelpArticle {
                 String(localized: "Tap an item to open it."),
             ],
             notes: [
-                String(localized: "You see invitations to join a club team, friend requests, a ticket a friend sent you, guest list invitations, new events from clubs you follow and, for club staff, VIP tables ready to serve."),
+                String(localized: "You see invitations to join a club team, friend requests, a ticket a friend sent you, guest list invitations and new events from clubs you follow."),
                 String(localized: "A number on the bell means something is waiting."),
             ],
             destination: nil,
@@ -508,7 +508,7 @@ extension HelpArticle {
                 String(localized: "Tap Turn on notifications."),
             ],
             notes: [
-                String(localized: "You get a notification for a ticket someone sent you, new events from clubs you follow, an invitation to a guest list and, for club staff, table service requests."),
+                String(localized: "You get a notification for a ticket someone sent you, new events from clubs you follow, and an invitation to a guest list."),
                 String(localized: "If you said no earlier, turn them on in iOS Settings."),
                 String(localized: "Sign-up and password codes always arrive by email."),
             ],
@@ -832,12 +832,11 @@ extension HelpArticle {
             notes: [
                 String(localized: "They need an Outly account with that email; the invitation reaches them in the app and they join when they accept."),
                 String(localized: "Manager — events, sales, club page and door staff; only the owner can add managers."),
-                String(localized: "Door staff — scans tickets at the door, nothing else."),
-                String(localized: "Bartender — sees VIP tables to serve and marks them delivered, with no guest details."),
+                String(localized: "Door staff — scans tickets at the door and sees table reservations, nothing else."),
                 String(localized: "A removed person loses access to the club tools right away."),
             ],
             destination: nil,
-            related: ["club-invite", "club-scanner", "club-service"]
+            related: ["club-invite", "club-scanner", "club-vip"]
         ))
         r.append(HelpArticle(
             id: "club-invite",
@@ -880,36 +879,10 @@ extension HelpArticle {
             notes: [
                 String(localized: "If the app says Set up VIP tables at outly.si/app, the floor plan and prices are set up there. Organizers without their own venue can also do it in the app."),
                 String(localized: "Save the event first."),
-                String(localized: "Only owners and managers can take phone reservations."),
+                String(localized: "Only owners and managers can take or release phone reservations. Door staff can only view them."),
             ],
             destination: nil,
-            related: ["club-events", "club-service", "vip-book"]
-        ))
-        r.append(HelpArticle(
-            id: "club-service",
-            group: String(localized: "For clubs"),
-            topic: String(localized: "For clubs  >  Table service"),
-            title: String(localized: "Serve VIP tables"),
-            summary: String(localized: "See which VIP tables have arrived and mark them as served."),
-            path: [
-                String(localized: "Profile"),
-                String(localized: "My Clubs"),
-            ],
-            steps: [
-                String(localized: "Tap your club, then Table service."),
-                String(localized: "Choose the event at the top, if there is more than one."),
-                String(localized: "Find the table in the list once door staff have scanned its VIP ticket."),
-                String(localized: "Tap Delivered once the table has been served."),
-                String(localized: "Tapped by mistake? Tap Undo."),
-            ],
-            notes: [
-                String(localized: "Owners, managers and bartenders can serve tables. Owners switch to their personal profile first."),
-                String(localized: "Each table shows its package and the time it was scanned."),
-                String(localized: "The list refreshes by itself; pull down to refresh it yourself."),
-                String(localized: "Staff also get a notification when a table is ready to serve."),
-            ],
-            destination: .myClubs,
-            related: ["club-team", "club-scanner", "club-vip"]
+            related: ["club-events", "club-scanner", "vip-book"]
         ))
         return r
     }

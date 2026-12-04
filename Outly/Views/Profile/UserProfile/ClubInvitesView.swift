@@ -190,8 +190,8 @@ struct ClubInvitesView: View {
             invites = []
             await session.refreshMe()
             onJoined(r.club.name)
-            // Sprejem vabila v ekipo (natakar / vratar / manager) = smiseln trenutek za dovoljenje za potisna obvestila:
-            // strezba VIP miz pride kot push. Samo ce se uporabnik ni odlocil.
+            // Sprejem vabila v ekipo (vratar / manager) = smiseln trenutek za dovoljenje za potisna obvestila:
+            // obvestila o dogodkih pridejo kot push. Samo ce se uporabnik ni odlocil.
             PushObvestila.deljen.predlagajDovoljenje()
             dismiss()
         } catch {
