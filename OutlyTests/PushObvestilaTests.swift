@@ -17,14 +17,13 @@ final class PushObvestilaTests: XCTestCase {
         XCTAssertEqual(PushCilj(userInfo: userInfo("ticket_received", 5)), PushCilj.vstopnice(id: 5))
         XCTAssertEqual(PushCilj(userInfo: userInfo("guest_list_invite", 7)), PushCilj.vstopnice(id: 7))
         XCTAssertEqual(PushCilj(userInfo: userInfo("club_event", 123)), PushCilj.dogodek(id: 123))
-        XCTAssertEqual(PushCilj(userInfo: userInfo("table_service", 9)), PushCilj.strezba(id: 9))
+        XCTAssertNil(PushCilj(userInfo: userInfo("table_service", 9)), "strezba je odstranjena (4. 12. 2026): star push se samo odpre")
     }
 
     func testIdIzJsonStevilaInNiza() throws {
         let json = #"{"aps":{"sound":"default"},"outly":{"type":"club_event","id":42}}"#
         let slovar = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [AnyHashable: Any])
         XCTAssertEqual(PushCilj(userInfo: slovar), PushCilj.dogodek(id: 42))
-        XCTAssertEqual(PushCilj(userInfo: userInfo("table_service", "9")), PushCilj.strezba(id: 9))
     }
 
     func testNeznanTipAliManjkajocIdNimaCilja() {
@@ -48,7 +47,7 @@ final class PushObvestilaTests: XCTestCase {
         u.postavi(.dogodek(id: 4))
         XCTAssertEqual(u.prevzemi(), PushCilj.dogodek(id: 4))
         XCTAssertNil(u.prevzemi(), "cilj se prevzame samo enkrat")
-        u.postavi(.strezba(id: 2))
+        u.postavi(.vstopnice(id: 2))
         u.pocisti()
         XCTAssertNil(u.prevzemi(), "pocisceni cilj (odjava) se ne prevzame")
     }

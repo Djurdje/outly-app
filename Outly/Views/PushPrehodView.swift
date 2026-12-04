@@ -5,13 +5,12 @@ import SwiftUI
 /// Cilj dotika (`PushCilj`) pride iz `OutlyAppDelegate` v `PushUsmerjevalnik.deljen.postavi`. Na HLADNEM zagonu je to pred
 /// prijavo in prej, kot obstaja MainTabView, zato cilj tam caka: `PushPrehod` (v ozadju MainTabView) ga prevzame ob prikazu
 /// in ob vsaki spremembi, SAMO prijavljen (od 14. 11. 2026 je MainTabView le s sejo, a cilj lahko pride, preden je `me` nalozen). Zaslon se odpre kot LIST s svojim NavigationStack (koren lista), cilji pa so potisnjeni pogledi BREZ
-/// lastnega NavigationStack (trdo pravilo 4): TicketsView, EventDetailView, TableServiceView. List je izbran zato, ker dotik
+/// lastnega NavigationStack (trdo pravilo 4): TicketsView, EventDetailView. List je izbran zato, ker dotik
 /// pride kadarkoli (katerikoli zavihek, odprt zvonec) in Home ima svoj NavigationStack, ki ga od zunaj ni mogoce voditi.
 ///
 /// Cilji (isti kot vrstice zvonca, NotificationsMenuView):
 ///   vstopnice (`ticket_received`, `guest_list_invite`) -> TicketsView (id vstopnice se ne rabi)
 ///   dogodek (`club_event`)                              -> EventDetailView (GET /events/:id)
-///   strezba (`table_service`)                           -> TableServiceView (klub iz GET /me/table-service, kot vrstica zvonca)
 @MainActor
 struct PushPrehod: View {
     @EnvironmentObject private var usmerjevalnik: PushUsmerjevalnik
@@ -82,8 +81,6 @@ private struct PushCiljVsebina: View {
             TicketsView()
         case .dogodek(let id):
             PushDogodekNalagalnik(eventId: id)
-        case .strezba(let id):
-            PushStrezbaNalagalnik(strezbaId: id)
         }
     }
 }
@@ -110,53 +107,6 @@ private struct PushDogodekNalagalnik: View {
         napaka = nil
         do {
             dogodek = try await APIClient.shared.fetchEvent(id: eventId)
-        } catch {
-            napaka = error.userMessage
-        }
-    }
-}
-
-/// Nalozi strezbe, ki cakajo (GET /me/table-service, isti vir kot zvonec), poisce strezbo iz obvestila in pokaze Table service
-/// njenega kluba in dogodka. Ce strezbe ni vec na seznamu (je ze dostavljena), odpre prvo cakajoco; ce je ni nobene, to pove.
-@MainActor
-private struct PushStrezbaNalagalnik: View {
-    let strezbaId: Int
-    @EnvironmentObject private var session: SessionStore
-    @State private var postavka: MyTableServiceItem?
-    @State private var nicZaStrezbo = false
-    @State private var napaka: String?
-
-    var body: some View {
-        Group {
-            if let postavka {
-                TableServiceView(clubId: postavka.clubId, clubName: postavka.clubName, initialEventId: postavka.eventId)
-            } else if nicZaStrezbo {
-                VStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle")
-                        .font(.system(size: 28))
-                        .foregroundColor(.white.opacity(0.45))
-                    Text("Nothing left to serve.")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .outlyOzadje()
-            } else {
-                PushNalaganje(napaka: napaka) { Task { await nalozi() } }
-            }
-        }
-        .task { await nalozi() }
-    }
-
-    private func nalozi() async {
-        napaka = nil
-        do {
-            let vse = try await APIClient.shared.fetchMyTableService(token: session.token)
-            if let najdena = vse.first(where: { $0.id == strezbaId }) ?? vse.first {
-                postavka = najdena
-            } else {
-                nicZaStrezbo = true
-            }
         } catch {
             napaka = error.userMessage
         }

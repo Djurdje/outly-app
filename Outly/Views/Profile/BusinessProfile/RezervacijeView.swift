@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Sekcija »Reservations« za vodstvo kluba (owner, manager; 23. 10. 2026): kdo je rezerviral katero VIP mizo na izbranem dogodku.
+// Sekcija »Reservations« za vodstvo kluba (owner, manager; vratar samo bere, 4. 12. 2026): kdo je rezerviral katero VIP mizo na izbranem dogodku.
 // Zaslon 1: dogodki kluba (GET /business/events, prihajajoci najprej) s stevilom zasedenih miz (`vip_reservations`).
 // Zaslon 2: rezervacije dogodka (GET /business/events/:id/vip): vsaka miza z `booking` (placano v aplikaciji) ali `hold`
 // (rezervacija v aplikaciji za placilo na vratih ali vpis po telefonu). Rezervacijo (hold) lahko lastnik/manager sprosti;
@@ -10,7 +10,7 @@ import SwiftUI
 
 @MainActor
 struct RezervacijeDogodkiView: View {
-    /// Vloga v IZBRANEM klubu (vstopna tocka): lastnik ali manager. Samo ta sme sprostiti rezervacijo; streznik vseeno uveljavi vlogo.
+    /// Vloga v IZBRANEM klubu (vstopna tocka): lastnik ali manager (vratar samo bere). Samo ta sme dodati/sprostiti rezervacijo; streznik vseeno uveljavi vlogo.
     let smeSprostiti: Bool
 
     @EnvironmentObject private var session: SessionStore

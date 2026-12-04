@@ -11,8 +11,7 @@ import Foundation
 //   ticket_received     id vstopnice        vstopnice (denarnica)
 //   guest_list_invite   id vstopnice        vstopnice (denarnica)
 //   club_event          id dogodka          EventDetailView
-//   table_service       id strezbe          Table service
-// Neznan `type` ali manjkajoc/neveljaven `id` -> nil (aplikacija se samo odpre).
+// Neznan `type` ali manjkajoc/neveljaven `id` -> nil (aplikacija se samo odpre). Tudi stari `table_service` (odstranjen 4. 12. 2026).
 
 /// Kam odpre dotik na potisno obvestilo.
 nonisolated enum PushCilj: Equatable, Sendable {
@@ -20,8 +19,6 @@ nonisolated enum PushCilj: Equatable, Sendable {
     case vstopnice(id: Int)
     /// `club_event`: EventDetailView dogodka.
     case dogodek(id: Int)
-    /// `table_service`: zaslon Table service (klub se najde prek GET /me/table-service).
-    case strezba(id: Int)
 
     /// Iz `userInfo` obvestila. nil = neznana vrsta ali manjkajoc id.
     init?(userInfo: [AnyHashable: Any]) {
@@ -31,7 +28,6 @@ nonisolated enum PushCilj: Equatable, Sendable {
         switch vrsta {
         case "ticket_received", "guest_list_invite": self = .vstopnice(id: id)
         case "club_event": self = .dogodek(id: id)
-        case "table_service": self = .strezba(id: id)
         default: return nil
         }
     }
@@ -50,7 +46,6 @@ extension PushCilj: Identifiable {
         switch self {
         case .vstopnice(let id): return "vstopnice-\(id)"
         case .dogodek(let id): return "dogodek-\(id)"
-        case .strezba(let id): return "strezba-\(id)"
         }
     }
 }

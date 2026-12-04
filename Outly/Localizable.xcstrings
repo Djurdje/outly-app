@@ -3966,39 +3966,6 @@
         }
       }
     },
-    "Delivered": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dostavljeno"
-          }
-        }
-      }
-    },
-    "Delivered at %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dostavljeno ob %@"
-          }
-        }
-      }
-    },
-    "Delivered at %@ by %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dostavljeno ob %1$@ (%2$@)"
-          }
-        }
-      }
-    },
     "Description": {
       "extractionState": "manual",
       "localizations": {
@@ -4802,17 +4769,6 @@
         }
       }
     },
-    "For clubs  >  Table service": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Za klube  >  Strežba miz"
-          }
-        }
-      }
-    },
     "For clubs  >  Team": {
       "extractionState": "manual",
       "localizations": {
@@ -5084,17 +5040,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odpri Profil > Moj račun > Osebni podatki. Tapni sliko s plusom, da dodaš ali zamenjaš profilno fotografijo. Vsaka kartica — Uporabniško ime, Telefonska številka, Datum rojstva in Država — ima gumb Uredi. Uporabniško ime mora imeti 3–20 znakov: črke, števke in podčrtaj.\n\nE-pošte v aplikaciji ni mogoče spremeniti; če jo želiš spremeniti, piši na luka@outly.si."
-          }
-        }
-      }
-    },
-    "Go to Profile > My Account > Preferences > Notifications and tap Turn on notifications. You get a notification for a ticket someone sent you, new events from clubs you follow, an invitation to a guest list and, for club staff, table service requests.\n\nIf you said no earlier, turn them on in iOS Settings. Sign-up and password codes always arrive by email.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpri Profil > Moj račun > Nastavitve > Obvestila in tapni Vklopi obvestila. Obvestilo dobiš za vstopnico, ki ti jo je kdo poslal, nove dogodke klubov, katerim slediš, vabilo na seznam gostov in — za osebje kluba — zahteve za strežbo miz.\n\nČe si prej rekel(-a) ne, jih vklopi v nastavitvah iOS. Kode za registracijo in geslo vedno prispejo po e-pošti."
           }
         }
       }
@@ -6725,17 +6670,6 @@
         }
       }
     },
-    "Nothing left to serve.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vse je postreženo."
-          }
-        }
-      }
-    },
     "Nothing on yet": {
       "extractionState": "manual",
       "localizations": {
@@ -6919,17 +6853,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odpri Moje prijatelje za sprejem"
-          }
-        }
-      }
-    },
-    "Open My team (managers: Profile > My Clubs > your club > Team). Tap Invite member, enter their Outly email, choose a role and tap Send invite. They need an Outly account with that email; the invitation reaches them in the app and they join when they accept.\n\nRoles: Manager — events, sales, club page and door staff; only the owner can add managers. Door staff — scans tickets at the door, nothing else. Bartender — sees VIP tables to serve and marks them delivered, with no guest details.\n\nTo remove someone, or to cancel a pending invitation, tap the x next to the name. A removed person loses access to the club tools right away.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpri My team (ekipa) (upravitelji: Profil > Moji klubi > tvoj klub > Ekipa). Tapni Povabi člana, vpiši njihov Outly e-poštni naslov, izberi vlogo in tapni Pošlji vabilo. Potrebujejo Outly račun s tem e-poštnim naslovom; vabilo prispe v aplikacijo, ekipi pa se pridružijo, ko ga sprejmejo.\n\nVloge: Upravitelj — dogodki, prodaja, stran kluba in vratarji; upravitelje lahko dodaja samo lastnik. Vratar — skenira vstopnice pri vhodu, nič drugega. Natakar — vidi VIP mize za strežbo in jih označi kot dostavljene, brez podatkov o gostih.\n\nNekoga odstraniš ali čakajoče vabilo prekličeš tako, da tapneš x ob imenu. Odstranjena oseba takoj izgubi dostop do klubskih orodij."
           }
         }
       }
@@ -7172,17 +7095,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lastnik"
-          }
-        }
-      }
-    },
-    "Owners, managers and bartenders open Profile > My Clubs > your club > Table service (owners switch to their personal profile first). When door staff scan a VIP ticket, the table appears in the list with its package and the time it was scanned. The list refreshes by itself; pull down to refresh it yourself. Choose the event at the top if there is more than one.\n\nTap Delivered once the table has been served. Tapped by mistake? Tap Undo. Staff also get a notification when a table is ready to serve.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lastniki, upravitelji in natakarji odprejo Profil > Moji klubi > tvoj klub > Strežba miz (lastniki se najprej preklopijo na osebni profil). Ko vratar skenira VIP vstopnico, se miza pojavi na seznamu s paketom in časom skena. Seznam se osvežuje sam; povleci navzdol, če ga želiš osvežiti sam. Zgoraj izberi dogodek, če jih je več.\n\nKo je miza postrežena, tapni Dostavljeno. Po pomoti? Tapni Razveljavi. Osebje dobi tudi obvestilo, ko je miza pripravljena za strežbo."
           }
         }
       }
@@ -7957,17 +7869,6 @@
         }
       }
     },
-    "Sees VIP tables to serve and marks them delivered. No guest details.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vidi VIP mize za postrežbo in jih označi kot dostavljene. Brez podatkov o gostih."
-          }
-        }
-      }
-    },
     "Select venue": {
       "extractionState": "manual",
       "localizations": {
@@ -8019,17 +7920,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pošiljanje vstopnic osebam brez računa Outly še ni na voljo."
-          }
-        }
-      }
-    },
-    "Serves VIP tables and marks them delivered.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Streže VIP mize in jih označi kot dostavljene."
           }
         }
       }
@@ -8206,17 +8096,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skenira vstopnice pri vhodu."
-          }
-        }
-      }
-    },
-    "Scans tickets at the door. Nothing else.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skenira vstopnice pri vhodu. Nič drugega."
           }
         }
       }
@@ -8492,17 +8371,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Poslal(a) ti jo je %@"
-          }
-        }
-      }
-    },
-    "Serve VIP tables": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strezi VIP mize"
           }
         }
       }
@@ -8870,17 +8738,6 @@
         }
       }
     },
-    "Table %@ · %@ — ready to serve": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Miza %1$@ · %2$@ — za strežbo"
-          }
-        }
-      }
-    },
     "Table labels must be unique.": {
       "extractionState": "manual",
       "localizations": {
@@ -8888,28 +8745,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oznake miz morajo biti unikatne."
-          }
-        }
-      }
-    },
-    "Table service": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strežba miz"
-          }
-        }
-      }
-    },
-    "Table service requests, for club staff": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zahteve za strežbo miz, za ekipo kluba"
           }
         }
       }
@@ -10291,17 +10126,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odblokiraj"
-          }
-        }
-      }
-    },
-    "Undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Razveljavi"
           }
         }
       }
@@ -11881,28 +11705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "tapni zvonec zgoraj,\nda vidiš vabila"
-          }
-        }
-      }
-    },
-    "Tap the bell at the top right of Home to see what is new: invitations to join a club team, friend requests, a ticket a friend sent you, guest list invitations, new events from clubs you follow and, for club staff, VIP tables ready to serve. Tap an item to open it. A number on the bell means something is waiting.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tapni zvonec zgoraj desno na zavihku Domov, da vidiš, kaj je novega: vabila v klubsko ekipo, prošnje za prijateljstvo, vstopnico, ki ti jo je poslal prijatelj, vabila na seznam gostov, nove dogodke klubov, katerim slediš, in — za osebje kluba — VIP mize, ki so pripravljene za strežbo. Tapni vnos, da ga odpreš. Številka na zvoncu pomeni, da nekaj čaka."
-          }
-        }
-      }
-    },
-    "ticket scanning at the door": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "skeniranje vstopnic pri vhodu"
           }
         }
       }
@@ -16281,17 +16083,6 @@
         }
       }
     },
-    "You see invitations to join a club team, friend requests, a ticket a friend sent you, guest list invitations, new events from clubs you follow and, for club staff, VIP tables ready to serve.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vidiš vabila v klubsko ekipo, prošnje za prijateljstvo, vstopnico, ki ti jo je poslal prijatelj, vabila na seznam gostov, nove dogodke klubov, katerim slediš, in — za osebje kluba — VIP mize, ki so pripravljene za strežbo."
-          }
-        }
-      }
-    },
     "A number on the bell means something is waiting.": {
       "extractionState": "manual",
       "localizations": {
@@ -16332,17 +16123,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tapni Vklopi obvestila."
-          }
-        }
-      }
-    },
-    "You get a notification for a ticket someone sent you, new events from clubs you follow, an invitation to a guest list and, for club staff, table service requests.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obvestilo dobiš za vstopnico, ki ti jo je kdo poslal, nove dogodke klubov, katerim slediš, vabilo na seznam gostov in — za osebje kluba — zahteve za strežbo miz."
           }
         }
       }
@@ -17425,28 +17205,6 @@
         }
       }
     },
-    "Door staff — scans tickets at the door, nothing else.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vratar — skenira vstopnice pri vhodu, nič drugega."
-          }
-        }
-      }
-    },
-    "Bartender — sees VIP tables to serve and marks them delivered, with no guest details.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Natakar — vidi VIP mize za strežbo in jih označi kot dostavljene, brez podatkov o gostih."
-          }
-        }
-      }
-    },
     "A removed person loses access to the club tools right away.": {
       "extractionState": "manual",
       "localizations": {
@@ -17634,17 +17392,6 @@
         }
       }
     },
-    "Only owners and managers can take phone reservations.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To lahko naredita samo lastnik in upravitelj."
-          }
-        }
-      }
-    },
     "See which VIP tables have arrived and mark them as served.": {
       "extractionState": "manual",
       "localizations": {
@@ -17652,17 +17399,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Poglej, katere VIP mize so prispele, in jih označi kot postrežene."
-          }
-        }
-      }
-    },
-    "Tap your club, then Table service.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tapni svoj klub, nato Strežba miz."
           }
         }
       }
@@ -17689,17 +17425,6 @@
         }
       }
     },
-    "Tap Delivered once the table has been served.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ko je miza postrežena, tapni Dostavljeno."
-          }
-        }
-      }
-    },
     "Tapped by mistake? Tap Undo.": {
       "extractionState": "manual",
       "localizations": {
@@ -17707,17 +17432,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Po pomoti? Tapni Razveljavi."
-          }
-        }
-      }
-    },
-    "Owners, managers and bartenders can serve tables. Owners switch to their personal profile first.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lastniki, upravitelji in natakarji strežejo mize. Lastniki se najprej preklopijo na osebni profil."
           }
         }
       }
@@ -17740,17 +17454,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seznam se osvežuje sam; povleci navzdol, če ga želiš osvežiti sam."
-          }
-        }
-      }
-    },
-    "Staff also get a notification when a table is ready to serve.": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osebje dobi tudi obvestilo, ko je miza pripravljena za strežbo."
           }
         }
       }
@@ -19093,6 +18796,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goste lahko prijaviš tudi ročno: Pregled > dogodek > Vstop pri vratih > Prijavi vstop."
+          }
+        }
+      }
+    },
+    "Door staff — scans tickets at the door and sees table reservations, nothing else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vratar — skenira vstopnice pri vhodu in vidi rezervacije miz, nič drugega."
+          }
+        }
+      }
+    },
+    "Scans tickets at the door and sees table reservations. Nothing else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skenira vstopnice pri vhodu in vidi rezervacije miz. Nič drugega."
+          }
+        }
+      }
+    },
+    "Only owners and managers can take or release phone reservations. Door staff can only view them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonske rezervacije lahko dodajata ali sproščata samo lastnik in upravitelj. Vratar jih lahko samo pregleda."
+          }
+        }
+      }
+    },
+    "You see invitations to join a club team, friend requests, a ticket a friend sent you, guest list invitations and new events from clubs you follow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidiš vabila v klubsko ekipo, prošnje za prijateljstvo, vstopnico, ki ti jo je poslal prijatelj, vabila na seznam gostov in nove dogodke klubov, katerim slediš."
+          }
+        }
+      }
+    },
+    "You get a notification for a ticket someone sent you, new events from clubs you follow, and an invitation to a guest list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obvestilo dobiš za vstopnico, ki ti jo je kdo poslal, nove dogodke klubov, katerim slediš, in vabilo na seznam gostov."
+          }
+        }
+      }
+    },
+    "ticket scanning at the door and viewing table reservations": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "skeniranje vstopnic pri vhodu in ogled rezervacij miz"
           }
         }
       }
