@@ -15,6 +15,12 @@ struct OutlyRangeHistogramSlider: View {
     /// Napis pod rocajem (npr. "5 km", "18", "5 €").
     let label: (Double) -> String
 
+    // Stanje poteza (spreminja se samo ob prijemu, ne vsak frame): kateri rocaj in odmik prsta od njegove sredine.
+    @State private var potegStart: CGPoint?
+    @State private var aktivni: RangeSliderLogika.Rocaj?
+    @State private var odmik: Double = 0
+    @State private var haptika = UISelectionFeedbackGenerator()
+
     // Izracunane, ne shranjene: zasebna shranjena lastnost bi naredila memberwise init zaseben.
     private var thumbSize: CGFloat { 16 }
     private var histogramHeight: CGFloat { 72 }
@@ -90,13 +96,54 @@ struct OutlyRangeHistogramSlider: View {
             .offset(x: x + thumbSize / 2 - 22)
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named("outlyRange"))
-                    .onChanged { g in
-                        let nova = vrednost(zaX: g.location.x - thumbSize / 2, usable: usable)
-                        if jeSpodnji { lower = min(nova, upper) } else { upper = max(nova, lower) }
+                    .onChanged { g in poteg(g, usable: usable) }
+                    .onEnded { _ in
+                        potegStart = nil
+                        aktivni = nil
                     }
             )
             .accessibilityLabel(Text(jeSpodnji ? "From" : "To"))
             .accessibilityValue(Text(verbatim: label(jeSpodnji ? lower : upper)))
+            .accessibilityAdjustableAction { smer in
+                let d: Double
+                switch smer {
+                case .increment: d = 1
+                case .decrement: d = -1
+                @unknown default: return
+                }
+                let r = RangeSliderLogika.korak(jeSpodnji ? .spodnji : .zgornji, smer: d,
+                                                spodnji: lower, zgornji: upper, range: range, step: step)
+                lower = r.spodnji
+                upper = r.zgornji
+            }
+    }
+
+    /// Poteg prsta. Ob prijemu se izbere rocaj (blizji prstu; prekrita po smeri poteza) in zapomni odmik
+    /// prsta od njegove sredine, da rocaj ne skoci pod prst. Preostanek poteza premika isti rocaj.
+    private func poteg(_ g: DragGesture.Value, usable: CGFloat) {
+        if potegStart != g.startLocation {
+            potegStart = g.startLocation
+            aktivni = nil
+            haptika.prepare()
+        }
+        let sredinaS = Double(thumbSize / 2 + polozaj(lower, usable: usable))
+        let sredinaZ = Double(thumbSize / 2 + polozaj(upper, usable: usable))
+        if aktivni == nil {
+            aktivni = RangeSliderLogika.izberi(dotikX: Double(g.startLocation.x),
+                                               xSpodnji: sredinaS, xZgornji: sredinaZ,
+                                               premik: Double(g.location.x - g.startLocation.x))
+            if let r = aktivni {
+                odmik = Double(g.startLocation.x) - (r == .spodnji ? sredinaS : sredinaZ)
+            }
+        }
+        guard let r = aktivni else { return }
+        let nova = vrednost(zaX: Double(g.location.x) - odmik - Double(thumbSize / 2), usable: usable)
+        let ven = RangeSliderLogika.nastavi(r, nova: nova, spodnji: lower, zgornji: upper)
+        if ven.spodnji != lower || ven.zgornji != upper {
+            lower = ven.spodnji
+            upper = ven.zgornji
+            haptika.selectionChanged()
+        }
     }
 
     /// Napisa pod rocajema; ce sta preblizu, en skupen napis "od – do" na sredini.
@@ -133,11 +180,8 @@ struct OutlyRangeHistogramSlider: View {
         return CGFloat(t) * usable
     }
 
-    private func vrednost(zaX x: CGFloat, usable: CGFloat) -> Double {
-        let t = Double(min(max(x, 0), usable) / usable)
-        let surova = range.lowerBound + t * span
-        let zaokrozena = (surova / step).rounded() * step
-        return min(max(zaokrozena, range.lowerBound), range.upperBound)
+    private func vrednost(zaX x: Double, usable: CGFloat) -> Double {
+        RangeSliderLogika.vrednost(zaX: x, usable: Double(usable), range: range, step: step)
     }
 }
 

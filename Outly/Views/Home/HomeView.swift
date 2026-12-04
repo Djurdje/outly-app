@@ -697,7 +697,8 @@ struct HomeView: View {
             }
         }
         .frame(width: 36, height: 36)
-        .contentShape(Circle())
+        // Tarca dotika 44 pt brez spremembe videza (kot avatar ob njem).
+        .contentShape(Circle().inset(by: -4))
     }
 
     private func sekcija<Content: View>(_ naslov: String, podnaslov: String?, @ViewBuilder content: () -> Content) -> some View {

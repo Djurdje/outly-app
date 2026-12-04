@@ -333,6 +333,7 @@ struct TicketDetailView: View {
     /// Prenos je uspel (sheet to sporoci takoj): ob zaprtju sheeta, tudi s potegom, zapremo se detajl vstopnice.
     @State private var prenosOpravljen = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var session: SessionStore
 
     var body: some View {
@@ -406,7 +407,16 @@ struct TicketDetailView: View {
         .outlyOzadje()
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
-        .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { prikazana = true } }
+        .onAppear {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { prikazana = true }
+            // QR mora biti na vratih berljiv: svetlost na najvisjo, dokler je vstopnica odprta.
+            if scenePhase == .active { SvetlostZaslona.povisaj() }
+        }
+        .onDisappear { SvetlostZaslona.vrni() }
+        .onChange(of: scenePhase) { _, faza in
+            // Ozadje, neaktivno (tudi zaklep telefona): vrni uporabnikovo svetlost; nazaj v aktivno: spet najvisja.
+            if faza == .active { SvetlostZaslona.povisaj() } else { SvetlostZaslona.vrni() }
+        }
         .sheet(isPresented: $showTransfer, onDismiss: {
             // Sheet je zaprt (gumb ali poteg): po prenosu vstopnica ni vec moja -> nazaj na seznam, ki se ob prikazu osvezi.
             if prenosOpravljen {
@@ -420,6 +430,30 @@ struct TicketDetailView: View {
             })
                 .environmentObject(session)
         }
+    }
+}
+
+/// Svetlost zaslona za prikaz QR. Prvotno vrednost si zapomni samo enkrat (ponovni klic `povisaj`
+/// je ne prepise z 1.0); `vrni` jo povrne in pozabi. Zaslon je iz okenske scene (ne `UIScreen.main`).
+@MainActor
+enum SvetlostZaslona {
+    private static var prvotna: CGFloat?
+    private static weak var zaslon: UIScreen?
+
+    static func povisaj() {
+        if prvotna == nil {
+            guard let z = UIApplication.shared.kljucnoOkno?.windowScene?.screen else { return }
+            zaslon = z
+            prvotna = z.brightness
+        }
+        zaslon?.brightness = 1.0
+    }
+
+    static func vrni() {
+        guard let p = prvotna else { return }
+        zaslon?.brightness = p
+        prvotna = nil
+        zaslon = nil
     }
 }
 

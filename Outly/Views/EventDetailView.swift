@@ -469,53 +469,65 @@ struct EventDetailView: View {
         // (superscript), pod ceno majhen "per ticket". Ves tekst 100 % neprosojen.
         // Neaktivna stanja temna, obroba bledejsa. Malenkost vecji od prve razlicice (20. 9. zvecer).
         // Polozaj na pasici in dotik (nakup / tuja povezava) sta nespremenjena.
-        return HStack {
-            Spacer(minLength: 0)
-            VStack(spacing: 2) {
-                if let deli = razdeljenaCena(top) {
-                    HStack(alignment: .top, spacing: 1) {
-                        Text(deli.glavni)
-                            .font(.system(size: 36, weight: .bold))
-                        Text(deli.decimalke)
-                            .font(.system(size: 15, weight: .bold))
-                            .padding(.top, 6)
-                    }
-                    .foregroundStyle(.white)
-                } else {
-                    Text(top)
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(.white)
+        // Plakat je pravi Button (VoiceOver: gumb z ceno in stanjem, en dotik = en odpiranje).
+        // Neaktivna stanja so navadna kartica brez dejanja. Videz in polozaj nespremenjena.
+        let kartica = VStack(spacing: 2) {
+            if let deli = razdeljenaCena(top) {
+                HStack(alignment: .top, spacing: 1) {
+                    Text(deli.glavni)
+                        .font(.system(size: 36, weight: .bold))
+                    Text(deli.decimalke)
+                        .font(.system(size: 15, weight: .bold))
+                        .padding(.top, 6)
                 }
-                Text(sub)
-                    .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(.white)
+            } else {
+                Text(top)
+                    .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(.white)
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    // Bolj izrazit od 22. 9. (Martin): polnejsa modra in moder sij okoli gumba
-                    // (dve senci brez zamika — ozka svetla + siroka mehka), da nakup izstopi s plakata.
-                    .fill(active ? Color.outlyBlue.opacity(0.85) : Color.black.opacity(0.55))
-                    .shadow(color: active ? Color.outlyBlue.opacity(0.70) : .black.opacity(0.35),
-                            radius: active ? 12 : 14, y: active ? 0 : 6)
-                    .shadow(color: active ? Color.outlyBlue.opacity(0.45) : .clear, radius: 28)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(active ? 0.9 : 0.16), lineWidth: 1.5)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .onTapGesture {
-                guard active else { return }
-                // Cena na Outlyju -> nakup v aplikaciji (BuyTicketsView).
-                // Brez cene, a s tujo povezavo -> tuja prodaja v brskalniku.
-                if event.ticketPriceCents != nil {
-                    showBuy = true
-                } else if let urlStr = event.ticketUrl,
-                          let url = Self.varnaPovezavaVstopnic(urlStr) {
-                    UIApplication.shared.open(url)
+            Text(sub)
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 14)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                // Bolj izrazit od 22. 9. (Martin): polnejsa modra in moder sij okoli gumba
+                // (dve senci brez zamika — ozka svetla + siroka mehka), da nakup izstopi s plakata.
+                .fill(active ? Color.outlyBlue.opacity(0.85) : Color.black.opacity(0.55))
+                .shadow(color: active ? Color.outlyBlue.opacity(0.70) : .black.opacity(0.35),
+                        radius: active ? 12 : 14, y: active ? 0 : 6)
+                .shadow(color: active ? Color.outlyBlue.opacity(0.45) : .clear, radius: 28)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.white.opacity(active ? 0.9 : 0.16), lineWidth: 1.5)
+        )
+
+        return HStack {
+            Spacer(minLength: 0)
+            if active {
+                Button {
+                    // Cena na Outlyju -> nakup v aplikaciji (BuyTicketsView).
+                    // Brez cene, a s tujo povezavo -> tuja prodaja v brskalniku.
+                    if event.ticketPriceCents != nil {
+                        showBuy = true
+                    } else if let urlStr = event.ticketUrl,
+                              let url = Self.varnaPovezavaVstopnic(urlStr) {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    kartica
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: "\(top), \(sub)"))
+            } else {
+                kartica
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "\(top), \(sub)"))
             }
             Spacer(minLength: 0)
         }
