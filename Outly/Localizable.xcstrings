@@ -11709,17 +11709,6 @@
         }
       }
     },
-    "ticket scanning at the door": {
-      "extractionState": "manual",
-      "localizations": {
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "skeniranje vstopnic pri vhodu"
-          }
-        }
-      }
-    },
     "unlimited": {
       "extractionState": "manual",
       "localizations": {
@@ -18862,6 +18851,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Obvestilo dobiš za vstopnico, ki ti jo je kdo poslal, nove dogodke klubov, katerim slediš, in vabilo na seznam gostov."
+          }
+        }
+      }
+    },
+    "ticket scanning at the door and viewing table reservations": {
+      "extractionState": "manual",
+      "localizations": {
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "skeniranje vstopnic pri vhodu in ogled rezervacij miz"
           }
         }
       }

@@ -308,7 +308,7 @@ struct MyClubsView: View {
 }
 
 /// Klub, v katerem delam (Figma 382:897 "My clubs profile club"): glava kluba,
-/// vrstice Create event / View events / Scan ticket in spodaj izstop iz ekipe.
+/// vrstice (owner/manager: Edit your page, Dashboard, Create event, View events, Team; owner/manager/vratar: Reservations, Scan ticket) in spodaj izstop iz ekipe.
 /// Vratar vidi skener in Reservations (samo branje); streznik ostalo zavrne s 403.
 @MainActor
 struct MyClubDetailView: View {

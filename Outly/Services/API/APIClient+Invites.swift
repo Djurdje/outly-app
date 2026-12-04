@@ -52,7 +52,7 @@ struct MyInvite: Decodable, Identifiable {
         switch role {
         case "manager": return String(localized: "event management, sales and ticket scanning")
         case "bartender": return String(localized: "serving VIP tables")
-        default: return String(localized: "ticket scanning at the door")
+        default: return String(localized: "ticket scanning at the door and viewing table reservations")
         }
     }
 }
