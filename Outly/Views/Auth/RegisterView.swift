@@ -10,6 +10,11 @@ struct RegisterView: View {
     /// Barva sporocila: true = uspeh (zeleno). Message je zdaj lokaliziran, zato barve
     /// ne moremo vec ugotoviti iz besed v besedilu (kot prej).
     @State private var messageIsSuccess = false
+    private enum Polje { case uporabnik, email, geslo, potrditev }
+    @FocusState private var fokus: Polje?
+
+    /// Drugo polje je neprazno, gesli pa se ne ujemata: sporocilo pod poljem sproti.
+    private var gesliSeNeujemata: Bool { !confirmPassword.isEmpty && password != confirmPassword }
 
     @AppStorage("authStage") private var authStage: String = "register"
     @AppStorage("pendingEmail") private var pendingEmail: String = ""   // ✅ DODANO
@@ -28,20 +33,51 @@ struct RegisterView: View {
 
                     VStack(spacing: tipkovnica ? 8 : 12) {
                         OutlyTextField(placeholder: "username", text: $username)
+                            .textContentType(.nickname)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled(true)
+                            .focused($fokus, equals: .uporabnik)
+                            .submitLabel(.next)
 
                         OutlyTextField(placeholder: "email@domain.com", text: $email)
                             .keyboardType(.emailAddress)
+                            .textContentType(.username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled(true)
+                            .focused($fokus, equals: .email)
+                            .submitLabel(.next)
 
                         OutlySecureField(placeholder: "password", text: $password)
+                            .textContentType(.newPassword)
+                            .focused($fokus, equals: .geslo)
+                            .submitLabel(.next)
                         OutlySecureField(placeholder: "confirm password", text: $confirmPassword)
+                            .textContentType(.newPassword)
+                            .focused($fokus, equals: .potrditev)
+                            .submitLabel(.go)
+
+                        if gesliSeNeujemata {
+                            Text("Passwords do not match.")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 4)
+                        }
+                    }
+                    .onSubmit {
+                        // Return: naslednje polje; na zadnjem isto dejanje kot gumb Sign up (ne med nalaganjem).
+                        switch fokus {
+                        case .uporabnik: fokus = .email
+                        case .email: fokus = .geslo
+                        case .geslo: fokus = .potrditev
+                        case .potrditev, .none:
+                            if !isLoading { Task { await register() } }
+                        }
                     }
                     .padding(.top, tipkovnica ? 0 : 10)
 
-                    if let message = message {
+                    // Sporocilo "Passwords do not match." je ze pod poljem; ne podvajaj.
+                    if let message = message, !(gesliSeNeujemata && message == String(localized: "Passwords do not match.")) {
                         Text(message)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundColor(messageIsSuccess ? .green : .red)
@@ -82,6 +118,13 @@ struct RegisterView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: password) { _, _ in pocistiZastarelNeujemanje() }
+        .onChange(of: confirmPassword) { _, _ in pocistiZastarelNeujemanje() }
+    }
+
+    /// Po popravku gesla ne ostane staro sporocilo o neujemanju iz `register()`.
+    private func pocistiZastarelNeujemanje() {
+        if message == String(localized: "Passwords do not match.") { message = nil }
     }
 
     func register() async {

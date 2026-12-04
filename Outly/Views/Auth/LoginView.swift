@@ -12,6 +12,8 @@ struct LoginView: View {
     @State private var password = ""
     @State private var message: String?
     @State private var isLoading = false
+    private enum Polje { case email, geslo }
+    @FocusState private var fokus: Polje?
 
     var body: some View {
         NavigationStack {
@@ -47,10 +49,24 @@ struct LoginView: View {
                     VStack(spacing: 12) {
                         OutlyTextField(placeholder: "email@domain.com", text: $email)
                             .keyboardType(.emailAddress)
+                            .textContentType(.username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled(true)
+                            .focused($fokus, equals: .email)
+                            .submitLabel(.next)
 
                         OutlySecureField(placeholder: "password", text: $password)
+                            .textContentType(.password)
+                            .focused($fokus, equals: .geslo)
+                            .submitLabel(.go)
+                    }
+                    .onSubmit {
+                        // Return: e-naslov -> geslo; geslo -> isto dejanje kot gumb Continue (ne med nalaganjem).
+                        if fokus == .email {
+                            fokus = .geslo
+                        } else if !isLoading {
+                            Task { await login() }
+                        }
                     }
                     .padding(.top, 6)
 
