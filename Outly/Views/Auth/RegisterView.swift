@@ -41,7 +41,7 @@ struct RegisterView: View {
 
                         OutlyTextField(placeholder: "email@domain.com", text: $email)
                             .keyboardType(.emailAddress)
-                            .textContentType(.emailAddress)
+                            .textContentType(.username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled(true)
                             .focused($fokus, equals: .email)
@@ -118,6 +118,13 @@ struct RegisterView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: password) { _, _ in pocistiZastarelNeujemanje() }
+        .onChange(of: confirmPassword) { _, _ in pocistiZastarelNeujemanje() }
+    }
+
+    /// Po popravku gesla ne ostane staro sporocilo o neujemanju iz `register()`.
+    private func pocistiZastarelNeujemanje() {
+        if message == String(localized: "Passwords do not match.") { message = nil }
     }
 
     func register() async {

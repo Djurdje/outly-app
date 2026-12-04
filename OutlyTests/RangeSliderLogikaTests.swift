@@ -2,6 +2,7 @@ import XCTest
 @testable import Outly
 
 /// Drsnik z dvema rocajema: izbira rocaja, meje, korak za VoiceOver (cista logika, brez SwiftUI).
+@MainActor
 final class RangeSliderLogikaTests: XCTestCase {
     private typealias L = RangeSliderLogika
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Drsnik z dvema rocajema (od-do) in histogramom nad progo (Filtri: Distance, Age range,
 /// Entry price). Visina stolpca = stevilo dogodkov v tistem intervalu: vec dogodkov = visji
@@ -15,11 +16,16 @@ struct OutlyRangeHistogramSlider: View {
     /// Napis pod rocajem (npr. "5 km", "18", "5 €").
     let label: (Double) -> String
 
-    // Stanje poteza (spreminja se samo ob prijemu, ne vsak frame): kateri rocaj in odmik prsta od njegove sredine.
-    @State private var potegStart: CGPoint?
-    @State private var aktivni: RangeSliderLogika.Rocaj?
-    @State private var odmik: Double = 0
-    @State private var haptika = UISelectionFeedbackGenerator()
+    /// Stanje poteza po ROCAJU, na katerem je poteg zacet (dva prsta na dveh rocajih ne motita drug drugega).
+    /// Spremeni se samo ob prijemu, ne vsak frame.
+    private struct Poteg {
+        var start: CGPoint
+        var rocaj: RangeSliderLogika.Rocaj?
+        var odmik: Double = 0
+    }
+    @State private var poteki: [Bool: Poteg] = [:]
+    /// Poveca se samo ob dejanski spremembi vrednosti s poteza (sproži haptiko, ne programska ponastavitev).
+    @State private var koraki = 0
 
     // Izracunane, ne shranjene: zasebna shranjena lastnost bi naredila memberwise init zaseben.
     private var thumbSize: CGFloat { 16 }
@@ -64,6 +70,7 @@ struct OutlyRangeHistogramSlider: View {
             }
         }
         .frame(height: histogramHeight + trackHeight + labelHeight)
+        .sensoryFeedback(.selection, trigger: koraki)
     }
 
     // MARK: - Deli
@@ -96,12 +103,10 @@ struct OutlyRangeHistogramSlider: View {
             .offset(x: x + thumbSize / 2 - 22)
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named("outlyRange"))
-                    .onChanged { g in poteg(g, usable: usable) }
-                    .onEnded { _ in
-                        potegStart = nil
-                        aktivni = nil
-                    }
+                    .onChanged { g in poteg(g, usable: usable, vir: jeSpodnji) }
+                    .onEnded { _ in poteki[jeSpodnji] = nil }
             )
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(jeSpodnji ? "From" : "To"))
             .accessibilityValue(Text(verbatim: label(jeSpodnji ? lower : upper)))
             .accessibilityAdjustableAction { smer in
@@ -120,29 +125,28 @@ struct OutlyRangeHistogramSlider: View {
 
     /// Poteg prsta. Ob prijemu se izbere rocaj (blizji prstu; prekrita po smeri poteza) in zapomni odmik
     /// prsta od njegove sredine, da rocaj ne skoci pod prst. Preostanek poteza premika isti rocaj.
-    private func poteg(_ g: DragGesture.Value, usable: CGFloat) {
-        if potegStart != g.startLocation {
-            potegStart = g.startLocation
-            aktivni = nil
-            haptika.prepare()
-        }
+    private func poteg(_ g: DragGesture.Value, usable: CGFloat, vir: Bool) {
+        // Nov poteg na tem rocaju (druga startLocation) ali ga se ni: zacni znova; sicer nadaljuj isto stanje.
+        var st = poteki[vir] ?? Poteg(start: g.startLocation, rocaj: nil)
+        if st.start != g.startLocation { st = Poteg(start: g.startLocation, rocaj: nil) }
         let sredinaS = Double(thumbSize / 2 + polozaj(lower, usable: usable))
         let sredinaZ = Double(thumbSize / 2 + polozaj(upper, usable: usable))
-        if aktivni == nil {
-            aktivni = RangeSliderLogika.izberi(dotikX: Double(g.startLocation.x),
-                                               xSpodnji: sredinaS, xZgornji: sredinaZ,
-                                               premik: Double(g.location.x - g.startLocation.x))
-            if let r = aktivni {
-                odmik = Double(g.startLocation.x) - (r == .spodnji ? sredinaS : sredinaZ)
+        if st.rocaj == nil {
+            st.rocaj = RangeSliderLogika.izberi(dotikX: Double(g.startLocation.x),
+                                                xSpodnji: sredinaS, xZgornji: sredinaZ,
+                                                premik: Double(g.location.x - g.startLocation.x))
+            if let r = st.rocaj {
+                st.odmik = Double(g.startLocation.x) - (r == .spodnji ? sredinaS : sredinaZ)
             }
+            poteki[vir] = st
         }
-        guard let r = aktivni else { return }
-        let nova = vrednost(zaX: Double(g.location.x) - odmik - Double(thumbSize / 2), usable: usable)
+        guard let r = st.rocaj else { return }
+        let nova = vrednost(zaX: Double(g.location.x) - st.odmik - Double(thumbSize / 2), usable: usable)
         let ven = RangeSliderLogika.nastavi(r, nova: nova, spodnji: lower, zgornji: upper)
         if ven.spodnji != lower || ven.zgornji != upper {
             lower = ven.spodnji
             upper = ven.zgornji
-            haptika.selectionChanged()
+            koraki += 1
         }
     }
 

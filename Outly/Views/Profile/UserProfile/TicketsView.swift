@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Vstopnice uporabnika (GET /me/tickets). Prihajajoce zgoraj, pretekle spodaj.
 /// Dotik odpre vstopnico s kodo QR za vrata. Brez signala (klet) se pokaze zadnji uspesno prenesen seznam (VstopniceShramba).
@@ -332,6 +333,8 @@ struct TicketDetailView: View {
     @State private var showTransfer = false
     /// Prenos je uspel (sheet to sporoci takoj): ob zaprtju sheeta, tudi s potegom, zapremo se detajl vstopnice.
     @State private var prenosOpravljen = false
+    /// Vstopnica je na zaslonu (TabView skrije zavihek, ne da bi poklical onDisappear v vseh primerih: faza ne sme dvigniti svetlosti).
+    @State private var naZaslonu = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var session: SessionStore
@@ -410,12 +413,16 @@ struct TicketDetailView: View {
         .onAppear {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { prikazana = true }
             // QR mora biti na vratih berljiv: svetlost na najvisjo, dokler je vstopnica odprta.
+            naZaslonu = true
             if scenePhase == .active { SvetlostZaslona.povisaj() }
         }
-        .onDisappear { SvetlostZaslona.vrni() }
+        .onDisappear {
+            naZaslonu = false
+            SvetlostZaslona.vrni()
+        }
         .onChange(of: scenePhase) { _, faza in
             // Ozadje, neaktivno (tudi zaklep telefona): vrni uporabnikovo svetlost; nazaj v aktivno: spet najvisja.
-            if faza == .active { SvetlostZaslona.povisaj() } else { SvetlostZaslona.vrni() }
+            if faza == .active && naZaslonu { SvetlostZaslona.povisaj() } else { SvetlostZaslona.vrni() }
         }
         .sheet(isPresented: $showTransfer, onDismiss: {
             // Sheet je zaprt (gumb ali poteg): po prenosu vstopnica ni vec moja -> nazaj na seznam, ki se ob prikazu osvezi.
