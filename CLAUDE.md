@@ -4,7 +4,12 @@ SwiftUI aplikacija (iOS 17+), Xcode 16 format s **sinhronizirano mapo** (`object
 Odgovarjaj v slovenščini, kratko. Skupni možgani so v repozitoriju `outly-backend`: `docs/DECISIONS.md`, `docs/STATE.md`,
 `docs/ARCHITECTURE.md` — preberi jih (ali zahtevaj vsebino), preden spreminjaš karkoli, kar se dotika API-ja, vlog ali plačil.
 
-## Kako pride gradnja na telefon (ni Maca!) — TestFlight od 16. 9. 2026
+## Kako pride gradnja na telefon (ni Maca!) — TestFlight od 16. 9. 2026, App Store od 29. 10. 2026
+
+- **Aplikacija je javno v App Storu** (id 6812742331, samo slovenska trgovina): napako vidijo pravi uporabniki, popravek pride do njih šele po
+  Applovem pregledu. Oddajo v App Store klikne Martin.
+- **Vlak verzije:** ko je `MARKETING_VERSION` oddana ali odobrena, Apple zavrne vsak nov upload z isto številko. Pred merge-om v `master` preveri
+  po skillu `pregled-pr` (outly-hq), razdelek »iOS: pred merge-om …«.
 
 - Veja `master` = izvor gradenj. Vsak potisk v `master` sproži GitHub Actions `Gradnja iOS` (`.github/workflows/gradnja.yml`,
   runner `macos-26` = Xcode 26 / iOS 26 SDK, ~8–10 min): (1) prevod za simulator brez podpisa → artefakt `Outly-simulator-app`
@@ -15,15 +20,17 @@ Odgovarjaj v slovenščini, kratko. Skupni možgani so v repozitoriju `outly-bac
   Če certifikat poteče ali ga kdo prekliče, TestFlight korak pade — nov `.p12` v secrets. Številka gradnje = številka zagona workflowa.
 - Na **pull request** teče prevod za simulator + testi (Debug) in vzporedno job `Release prevod (PR)` (iphoneos, Release, `-O`, brez podpisa;
   ujame napake prevajalnika, ki se pokažejo samo z optimizacijo, incident 2. 10. 2026). TestFlight se preskoči — rdeč PR se ne sme združiti.
-  Release prevod je dogovor (rdeča lučka), ne tehnična zapora: rulesets na zasebnem brezplačnem repu ne delujejo, zato pred merge-om preveri, da je zelen.
+  Release prevod je dogovor (rdeča lučka), ne tehnična zapora: repo je od 11. 10. 2026 javen in ruleset bi bil mogoč, a na `master` ni nastavljen
+  (izmerjeno 22. 12. 2026; nastavitev je Martinova), zato pred merge-om sam preveri, da je zelen.
+- `Preverba certifikata` (`preverba-certifikata.yml`, tedensko) opozori 45, 14 in 7 dni pred potekom podpisnega certifikata.
 - Bundle ID `si.outly.app`, aplikacija v App Store Connect »Outly - Nightlife« (ime »Outly« je zasedeno), Martinov Individual
   Apple Developer račun; pozneje pretvorba v Organization na podjetje NEXT DIMENSIONS, družba za marketing, d.o.o. (14.–17. 10. 2026 TIP&TAP; backend DECISIONS 2026-10-18). `DEVELOPMENT_TEAM` je v projektu prazen — poda ga CI.
 - Testerji dobijo build prek TestFlighta (~5–15 min po zelenem Actions). **Vsak merge v master = nov build pri testerjih.**
   Zato v `master` samo, kar je preverjeno; polovične stvari ostanejo na veji.
 - »Dela« pomeni: zelen Actions **in** Martin preveril na napravi. Dokler tega ni, piši »preverjeno s parse + pregledom tipov, na napravi ne«.
 - Nikoli ne potiskaj neposredno v `master` — veja + PR + zelen Actions (prevod) + `type-checker` → **PR sam mergaj**
-  (squash prek GitHub MCP orodja `merge_pull_request` (gh CLI v oblaku ni) in pobriši vejo; odločeno 16. 9. 2026, človeka vmes ni). Merge sproži TestFlight build – v PR opis napiši,
-  kaj naj Martin preveri na telefonu. (GitHub zaščite na tem zasebnem repu ne uveljavlja tehnično — to je dogovor, ne varovalo.)
+  (squash; orodje: skill `pr-prek-rest-api` v outly-hq; odločeno 16. 9. 2026, človeka vmes ni). Merge sproži TestFlight build – v PR opis napiši,
+  kaj naj Martin preveri na telefonu. (GitHub tega na `master` ne uveljavlja tehnično — to je dogovor, ne varovalo.)
 - **Oznaka `odobril-martin`** (workflow `Zascita`, od 1. 10. 2026): PR, ki spremeni `.github/workflows/**`, `CLAUDE.md`,
   `.claude/**`, `Outly.xcodeproj/project.pbxproj` ali `Outly/PrivacyInfo.xcprivacy`, je rdeč brez te oznake. Oznako doda
   **Martin**; agent si je ne sme dodati sam. Ker GitHub tu merge-a ne ustavi, pred vsakim merge-om preveri **oba** checka
@@ -41,10 +48,13 @@ Odgovarjaj v slovenščini, kratko. Skupni možgani so v repozitoriju `outly-bac
 
 ```
 Outly/
-  App/AuthGate, MainTabView (Home 0, Search 1, Map 2, Profile 3)
-  Services/APIClient.swift + APIClient+Account/+Events/+Discover/+Business/+Creator/+Orders/+Team/+Invites
-  Services/Auth/SupabaseAuth.swift   tanek REST odjemalec za GoTrue (NE supabase-swift)
-  Services/SessionStore              zetona v Keychainu (na simulatorju UserDefaults), refreshMe()
+  App/OutlyApp, MainTabView (Home 0, Search 1, Map 2, Profile 3)
+  Services/API/                      APIClient.swift + APIClient+<področje>.swift, APIErrorMessages, modeli (APIEvent, APIClub), Stripe*, nakupni ključ
+  Services/Auth/SupabaseAuth.swift   tanek REST odjemalec za GoTrue (NE supabase-swift); DruzabnaPrijavaLogika = Google in Apple
+  Services/Auth/SessionStore.swift   zetona v Keychainu (na simulatorju UserDefaults), refreshMe()
+  Services/Sken/                     sken vstopnic, tudi brez povezave (vrsta, odlocitev, okno) - na vratih ne sme pasti
+  Services/Push/                     potisna obvestila
+  Views/Auth/AuthGateView            vstop: od 14. 11. 2026 racun obvezen, prijava z e-naslovom, Googlom ali Applom
   Core/Components/                   SettingsCards, Buttons, WalletTicketCard, QRCodeView ...
   Views/Home, Search, Map, Profile (UserProfile / BusinessProfile), EventDetailView, ClubDetailView, BuyTicketsView, BarPricesView, QRScannerView
   PrivacyInfo.xcprivacy

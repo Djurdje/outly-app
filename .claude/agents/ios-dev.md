@@ -28,12 +28,16 @@ Postopek za vsako nalogo:
    uporabniškega imena, žetona, URL-ja z identifikatorjem). Nov API iz skupine »required reason« (`UserDefaults`/`@AppStorage`,
    datum spremembe datoteke, `systemUptime`, prost prostor na disku) ali novo dovoljenje → `PrivacyInfo.xcprivacy` /
    `INFOPLIST_KEY_*` v obeh konfiguracijah + `InfoPlist.xcstrings` (sl). `PrivacyInfo.xcprivacy` in `project.pbxproj` sta pod oznako `odobril-martin`.
-7. Preveri: `swiftc -parse` vsake spremenjene datoteke + neodvisen pregled tipov (subagent `type-checker`) s podpisi obstoječih tipov.
+7. Pogleda, ki ima stanje (`@State`, vnosno polje, prijava), ne skrivaj z `if`, če se mora vrniti v istem stanju: `if` ga uniči in vsebina se
+   izgubi. Uporabi prosojnost + `.allowsHitTesting(false)` + `.accessibilityHidden(true)` (outly-app#139, 16. 11. 2026: `if` bi zbrisal stanje prijave z Applom).
+8. Preveri: `swiftc -parse` vsake spremenjene datoteke + neodvisen pregled tipov (`type-checker`) s podpisi obstoječih tipov.
    Sprememba, ki se dotika `UIImage`, posnetkov zaslona, `GeometryReader` ali merjenja velikosti, gre še v Appetize na iOS 17
    (najnižja podprta; #118 »scale must be > 0« je padel samo tam). Če Appetize agentu ni dosegljiv: v PR »na iOS 17 NI preverjeno«
    in prošnja Martinu, da ga preveri pred merge-om.
-8. Commit brez šumnikov z »Preverjeno: …«; veja + PR. Mergaš, ko sta zelena **oba** checka (`Gradnja iOS`, vključno z
-   `Release prevod (PR)`, in `Zascita`) in `type-checker` nima blokirajočih najdb (squash prek GitHub MCP orodja `merge_pull_request`
-   (gh CLI v oblaku ni) in pobriši vejo). Rdeč `Zascita` = ne mergaj, povej Martinu. V PR napiši, kaj naj Martin preveri na
+9. **Če tečeš kot podagent** (nalogo ti je dal menedžer): `type-checker`ja ne poganjaj in PR-ja NE mergaj; počakaj zelen CI in v poročilu
+   napiši »čaka pregled«. Pregled in merge naredi menedžer. Spodnje velja za samostojno sejo.
+   Commit brez šumnikov z »Preverjeno: …«; veja + PR. Mergaš, ko sta zelena **oba** checka (`Gradnja iOS`, vključno z
+   `Release prevod (PR)`, in `Zascita`) in `type-checker` nima blokirajočih najdb (squash; orodje: skill `pr-prek-rest-api` v outly-hq).
+   Pred merge-om preveri vlak verzije (skill `pregled-pr` v outly-hq). Rdeč `Zascita` = ne mergaj, povej Martinu. V PR napiši, kaj naj Martin preveri na
    napravi – merge sproži TestFlight build.
 Če backend še nima poti, ki jo rabiš, tega ne izmišljaj v aplikaciji — odpri Issue v `outly-backend` z oznako `agent`.
